@@ -1390,3 +1390,9 @@ body:not(.in-hall) .topbar .location {
 .back-room-button[hidden] {
   display: none !important;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .hint {
+    display: none !important;
+  }
+}
