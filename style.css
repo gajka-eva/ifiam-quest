@@ -1378,3 +1378,15 @@ body:not(.in-hall) .topbar .location {
   cursor: pointer;
   touch-action: manipulation;
 }
+
+#returnButton[hidden] {
+  display: none !important;
+}
+
+.back-button[hidden] {
+  display: none !important;
+}
+
+.back-room-button[hidden] {
+  display: none !important;
+}

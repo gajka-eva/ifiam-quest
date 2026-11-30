@@ -23,10 +23,6 @@
 
       <div class="game-shell">
 
-        <button id="back-to-hall" class="back-button" hidden>
-          ← В главный холл
-        </button>
-
         <!-- Игровое пространство SVG -->
         <div class="game-viewport">
 
@@ -74,6 +70,11 @@
             <small>Клик по предмету — получить задание</small>
           </div>
         </div>
+
+        <!-- Кнопка возврата в главный холл -->
+<button id="returnButton" class="back-room-button" hidden>
+  ← В главный холл
+</button>
 
         <!-- Окно задания -->
         <div id="questionWindow" class="overlay" hidden>
@@ -151,9 +152,6 @@
                 ещё много открытий!
               </p>
               <p class="finish-goodbye">До встречи в ИФИЯМ ИГУ!</p>
-              <button id="returnButton" class="finish-return">
-                Вернуться в главный холл
-              </button>
             </div>
 
           </div>
