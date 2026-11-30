@@ -113,15 +113,55 @@ const ui = {
   returnButton: $("returnButton")   // ← было back-to-hall
 };
 
-ui.returnButton.addEventListener("click", () => {
-  ui.finishWindow.hidden = true;
-  state.faculty = null;
-  state.challenge = 0;
-  state.answered = false;
-  state.scene = "hall";
-  drawHall();
-  updateInterface();
+// ========================================
+// КНОПКА ВОЗВРАТА В ГЛАВНЫЙ ХОЛЛ
+// ========================================
+
+ui.backButton = document.createElement("button");
+ui.backButton.id = "backButton";
+ui.backButton.textContent = "← В главный холл";
+
+ui.backButton.style.cssText = `
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2000;
+
+  padding: 12px 20px;
+  border: 2px solid #d6b16e;
+  border-radius: 12px;
+
+  background: #8c3b32;
+  color: #fff5df;
+
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-weight: bold;
+
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0,0,0,.25);
+
+  transition:
+    background .2s,
+    transform .2s,
+    opacity .2s;
+`;
+
+document.body.appendChild(ui.backButton);
+
+ui.backButton.addEventListener("mouseenter", () => {
+  ui.backButton.style.background = "#a34b3f";
+  ui.backButton.style.transform = "translateY(-2px)";
 });
+
+ui.backButton.addEventListener("mouseleave", () => {
+  ui.backButton.style.background = "#8c3b32";
+  ui.backButton.style.transform = "translateY(0)";
+});
+
+ui.backButton.addEventListener("click", returnToHall);
+
+
   // ========================================
   // 1. ДАННЫЕ ФАКУЛЬТЕТОВ И ИСПЫТАНИЙ
   // ========================================
@@ -197,7 +237,7 @@ ui.returnButton.addEventListener("click", () => {
       "Трутень"
     ],
     correct: 3,
-    explanation: "Верно! Переходи в другую аудиторию"
+    explanation: "Переходи в другую аудиторию"
   },
 
   {
@@ -208,7 +248,7 @@ ui.returnButton.addEventListener("click", () => {
     "интервью вопросы ответы",
     "интервью вопрос ответ"
   ],
-  explanation: "Правильно! Переходи в последнюю аудиторию."
+  explanation: "Переходи в последнюю аудиторию."
 },
 
   {
@@ -250,25 +290,27 @@ ui.returnButton.addEventListener("click", () => {
     question: "Составь предложение из перепутанных слов.",
     words: ["guerre", "à", "la", "à", "guerre", "comme", "la"],
     answer: ["à", "la", "guerre", "comme", "à", "la", "guerre"],
-    explanation: "Правильно! Так говорят, когда нужно принимать условия, которые нельзя изменить. Переходи в следующую аудиторию"
+    explanation: "Так говорят, когда нужно принимать условия, которые нельзя изменить. Переходи в следующую аудиторию"
   },
-  {
-    type: "wordSearch",
-    title: "Семья",
-    question: "Найди шесть слов по теме «Семья»: два — по горизонтали, четыре — по вертикали. Надстрочные знаки указывать не нужно. Сначала нажми на первую букву слова, затем на последнюю.",
-    words: ["FRERE", "SOEUR", "FILS", "MERE", "PERE", "NIECE"],
-    grid: [
-      ["O", "M", "U", "P", "N", "L", "A", "N"],
-      ["N", "E", "T", "E", "I", "T", "O", "M"],
-      ["F", "R", "E", "R", "E", "D", "E", "H"],
-      ["A", "E", "S", "E", "C", "F", "S", "C"],
-      ["L", "F", "I", "L", "E", "I", "D", "U"],
-      ["S", "S", "OE", "U", "R", "L", "X", "Z"],
-      ["F", "T", "Y", "V", "F", "S", "S", "Q"],
-      ["O", "P", "D", "L", "A", "N", "N", "C"]
-    ],
-    explanation: "Найдены все слова! Переходи в последнюю аудиторию"
-  },
+ {
+  type: "wordSearch",
+  title: "가족 — Семья",
+  question:
+    "Найди шесть слов по теме «Семья»: три — по горизонтали и три — по вертикали. Ориентируйся на то, как выглядят слоговые блоки. Сначала нажми на первый символ, затем на последний.",
+  words: ["아들", "언니", "가족", "어머니", "아버지", "누나"],
+  grid: [
+    ["모", "너", "다", "휴", "보", "씨", "어", "장"],
+    ["으", "아", "들", "버", "요", "지", "머", "니"],
+    ["토", "가", "페", "묘", "바", "서", "니", "아"],
+    ["아", "해", "루", "언", "니", "모", "다", "족"],
+    ["버", "어", "너", "지", "씨", "가", "휴", "누"],
+    ["지", "나", "보", "가", "족", "토", "페", "나"],
+    ["다", "모", "으", "버", "서", "어", "요", "씨"],
+    ["휴", "장", "아", "너", "묘", "루", "해", "지"]
+  ],
+  explanation:
+    "Найдены все слова! 이제 가족 단어를 모두 찾았어요! Переходи в следующую аудиторию."
+},
   {
     type: "choice",
     title: "Франция и французский язык",
@@ -316,36 +358,120 @@ const doors = [
   { id: "languages", x: 634, y: 205, width: 165, height: 125 }
 ];
 
-// ----------------------------------------
-// ЗАВЕРШЕНИЕ ЗАДАНИЯ И ПЕРЕХОД ДАЛЬШЕ
+// ========================================
+// УНИВЕРСАЛЬНОЕ ОКНО ИНТЕРЕСНОГО ФАКТА
+// ========================================
+
+function showDiningFact(text, factTitle = "💡 Интересный факт") {
+
+  // Если окно уже открыто — не создаём второе
+  if (document.getElementById("diningFactPopup")) return;
+
+  const overlay = document.createElement("div");
+  overlay.id = "diningFactPopup";
+
+  Object.assign(overlay.style, {
+    position: "fixed",
+    inset: "0",
+    background: "rgba(0, 0, 0, 0.65)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: "100000",
+    padding: "20px"
+  });
+
+  const box = document.createElement("div");
+
+  Object.assign(box.style, {
+    background: "#fff8e8",
+    color: "#684735",
+    width: "min(480px, 100%)",
+    maxHeight: "80vh",
+    overflowY: "auto",
+    padding: "25px",
+    borderRadius: "18px",
+    border: "3px solid #c5a477",
+    boxShadow: "0 10px 35px rgba(0,0,0,0.3)",
+    fontFamily: "Georgia, serif",
+    lineHeight: "1.6",
+    boxSizing: "border-box"
+  });
+
+  // Заголовок
+  const titleElement = document.createElement("h2");
+  titleElement.textContent = factTitle;
+
+  // Текст факта
+  const content = document.createElement("div");
+  content.textContent = text;
+
+  Object.assign(content.style, {
+    whiteSpace: "pre-line"
+  });
+
+  // Кнопка закрытия
+  const closeButton = document.createElement("button");
+  closeButton.textContent = "Вернуться к заданию";
+
+  Object.assign(closeButton.style, {
+    display: "block",
+    margin: "20px auto 0",
+    padding: "12px 20px",
+    border: "none",
+    borderRadius: "10px",
+    background: "#8baf88",
+    color: "white",
+    fontSize: "16px",
+    fontWeight: "bold",
+    cursor: "pointer"
+  });
+
+  closeButton.addEventListener("click", () => {
+    overlay.remove();
+  });
+
+  // Нажатие вне карточки тоже закрывает факт
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) {
+      overlay.remove();
+    }
+  });
+
+  // Собираем окно
+  box.appendChild(titleElement);
+  box.appendChild(content);
+  box.appendChild(closeButton);
+
+  overlay.appendChild(box);
+
+  document.body.appendChild(overlay);
+}
+/// ----------------------------------------
+// ЗАВЕРШЕНИЕ ЗАДАНИЯ
 // ----------------------------------------
 
 function completeTask(message) {
   if (state.answered) return;
+
   state.answered = true;
 
   ui.feedback.textContent =
     "Верно! " + (message || "Испытание пройдено.");
 
-  const faculty = faculties[state.faculty];
-  const isLastTask = state.challenge >= faculty.tasks.length - 1;
-
   const nextButton = document.createElement("button");
   nextButton.className = "answer-button correct";
-  nextButton.textContent = isLastTask ? "Завершить →" : "Продолжить →";
+  nextButton.textContent = "Вернуться в аудиторию →";
 
   nextButton.addEventListener("click", () => {
     ui.questionWindow.hidden = true;
     state.questionOpen = false;
 
-    if (isLastTask) {
-      finishFaculty();
-    } else {
-      state.challenge++;
-      state.answered = false;
-      drawCurrentRoom();   // ← должна быть у тебя в блоке рисования комнат
-      updateInterface();   // ← тоже должна быть
-    }
+    // Остаёмся в этой же аудитории
+    // Номер задания не меняем
+    // Комнату заново не рисуем
+
+    updateInterface();
   });
 
   ui.answers.appendChild(nextButton);
@@ -384,15 +510,19 @@ function finishFaculty() {
   // 3. SVG-ОТРИСОВКА ИНТЕРЬЕРА
   // ========================================
 
-  function drawBackground() {
+  // ========================================
+// 3. SVG-ОТРИСОВКА ИНТЕРЬЕРА
+// ========================================
 
-  // Стены — тёплый светло-жёлтый цвет
+function drawBackground() {
+
+  // ─── Стены ───
   svgEl("rect", {
     x: 0, y: 0, width: 900, height: 470,
     fill: "url(#wallGradient)"
   });
 
-  // Сохраняем прежнюю кладку, но делаем её почти незаметной
+  // Кладка
   const masonry = svgEl("g", {
     stroke: "rgba(130,85,45,.09)",
     "stroke-width": 2,
@@ -407,7 +537,7 @@ function finishFaculty() {
     }
   }
 
-  // Пол — прежний, только более натурального оттенка
+  // ─── Пол ───
   svgEl("rect", {
     x: 0, y: 470, width: 900, height: 130,
     fill: "url(#floorGradient)"
@@ -427,16 +557,28 @@ function finishFaculty() {
     addLine(floorLines, x, 470, x, 600);
   }
 
-  // Большие окна
+  // ─── Большие окна ───
   drawWindow(230, -5);
   drawWindow(680, -5);
 
-  // Свет от окон
+  // ─── Снег и иней на окнах ───
+  drawWindowSnow();
+
+  // ─── Новогодняя гирлянда под потолком ───
+  drawCeilingGarland();
+
+  // ─── Светильники ───
   drawTorch(35, 135);
   drawTorch(865, 135);
 }
 
-  function drawWindow(x, y) {
+
+// ========================================
+// ОКНА
+// ========================================
+
+function drawWindow(x, y) {
+
   const group = svgEl("g", {}, sceneLayer);
 
   // Рама большого окна
@@ -488,6 +630,321 @@ function finishFaculty() {
         L ${x-40} ${y+175} Z`,
     fill: "#ffffff",
     opacity: 0.22
+  }, group);
+}
+
+
+// ========================================
+// СНЕГ НА ОКНАХ
+// ========================================
+
+function drawWindowSnow() {
+
+  const snowLayer = svgEl("g", {}, sceneLayer);
+
+  // Рисуем снежинку
+  function drawSnowflake(x, y, size, opacity = 0.85) {
+
+    const snow = svgEl("g", {
+      transform: `translate(${x}, ${y})`,
+      opacity
+    }, snowLayer);
+
+    // Шесть лучей снежинки
+    for (let i = 0; i < 6; i++) {
+
+      const branch = svgEl("g", {
+        transform: `rotate(${i * 60})`
+      }, snow);
+
+      svgEl("path", {
+        d: `
+          M 0 0
+          L 0 ${-size}
+
+          M 0 ${-size * 0.55}
+          L ${-size * 0.22} ${-size * 0.75}
+
+          M 0 ${-size * 0.55}
+          L ${size * 0.22} ${-size * 0.75}
+        `,
+        fill: "none",
+        stroke: "#ffffff",
+        "stroke-width": 1.5,
+        "stroke-linecap": "round"
+      }, branch);
+    }
+
+    // Центр снежинки
+    svgEl("circle", {
+      cx: 0,
+      cy: 0,
+      r: 1.5,
+      fill: "#ffffff"
+    }, snow);
+  }
+
+
+  // ─── Левое окно ───
+
+  drawSnowflake(190, 65, 9);
+  drawSnowflake(260, 105, 7);
+  drawSnowflake(200, 145, 6);
+  drawSnowflake(245, 165, 10);
+  drawSnowflake(270, 65, 5);
+  drawSnowflake(220, 90, 5, 0.6);
+
+
+  // ─── Правое окно ───
+
+  drawSnowflake(645, 65, 9);
+  drawSnowflake(715, 105, 7);
+  drawSnowflake(655, 145, 6);
+  drawSnowflake(700, 165, 10);
+  drawSnowflake(725, 65, 5);
+  drawSnowflake(675, 90, 5, 0.6);
+
+
+  // ─── Лёгкий иней по краям стекла ───
+
+  [
+    [184, 50, 5, 125],
+    [271, 50, 5, 125],
+
+    [634, 50, 5, 125],
+    [721, 50, 5, 125]
+  ].forEach(([x, y, width, height]) => {
+
+    svgEl("rect", {
+      x, y,
+      width, height,
+      fill: "#ffffff",
+      opacity: 0.14
+    }, snowLayer);
+
+  });
+
+
+  // ─── Снежный узор внизу окон ───
+
+  svgEl("path", {
+    d: `
+      M 184 168
+      Q 195 158 207 166
+      Q 220 158 230 166
+      Q 245 158 257 166
+      Q 267 160 276 168
+    `,
+    fill: "none",
+    stroke: "#ffffff",
+    "stroke-width": 5,
+    opacity: 0.4
+  }, snowLayer);
+
+  svgEl("path", {
+    d: `
+      M 634 168
+      Q 645 158 657 166
+      Q 670 158 680 166
+      Q 695 158 707 166
+      Q 717 160 726 168
+    `,
+    fill: "none",
+    stroke: "#ffffff",
+    "stroke-width": 5,
+    opacity: 0.4
+  }, snowLayer);
+}
+
+
+// ========================================
+// НОВОГОДНЯЯ ГИРЛЯНДА ПОД ПОТОЛКОМ
+// ========================================
+
+function drawCeilingGarland() {
+
+  const garland = svgEl("g", {}, sceneLayer);
+
+
+  // ─── Проволока ───
+
+  // Левый участок
+  svgEl("path", {
+    d: "M 25 25 Q 100 55 175 28",
+    fill: "none",
+    stroke: "#80633e",
+    "stroke-width": 2
+  }, garland);
+
+  // Средний левый участок
+  svgEl("path", {
+    d: "M 300 28 Q 350 50 395 30",
+    fill: "none",
+    stroke: "#80633e",
+    "stroke-width": 2
+  }, garland);
+
+  // Средний правый участок
+  svgEl("path", {
+    d: "M 505 30 Q 550 50 600 28",
+    fill: "none",
+    stroke: "#80633e",
+    "stroke-width": 2
+  }, garland);
+
+  // Правый участок
+  svgEl("path", {
+    d: "M 725 28 Q 800 55 875 25",
+    fill: "none",
+    stroke: "#80633e",
+    "stroke-width": 2
+  }, garland);
+
+
+  // ─── Свисающие декоративные нити ───
+
+  [
+    [55, 32, 14],
+    [100, 43, 20],
+    [145, 38, 16],
+
+    [320, 35, 15],
+    [355, 43, 20],
+    [385, 34, 15],
+
+    [520, 34, 15],
+    [555, 43, 20],
+    [585, 35, 15],
+
+    [745, 35, 15],
+    [790, 43, 20],
+    [840, 34, 15]
+  ].forEach(([x, y, length]) => {
+
+    svgEl("path", {
+      d: `M ${x} ${y} q 0 ${length / 2} 0 ${length}`,
+      fill: "none",
+      stroke: "#b08a53",
+      "stroke-width": 1.5
+    }, garland);
+
+  });
+
+
+  // ─── Огоньки ───
+
+  const lights = [
+    [30, 27, "#e8c56c"],
+    [55, 35, "#c84d52"],
+    [100, 48, "#e8c56c"],
+    [145, 41, "#d8e8f0"],
+    [175, 28, "#c84d52"],
+
+    [300, 29, "#e8c56c"],
+    [320, 38, "#c84d52"],
+    [355, 48, "#e8c56c"],
+    [385, 33, "#d8e8f0"],
+    [395, 30, "#c84d52"],
+
+    [505, 30, "#e8c56c"],
+    [520, 37, "#c84d52"],
+    [555, 48, "#d8e8f0"],
+    [585, 37, "#e8c56c"],
+    [600, 28, "#c84d52"],
+
+    [725, 29, "#e8c56c"],
+    [745, 38, "#c84d52"],
+    [790, 48, "#e8c56c"],
+    [840, 38, "#d8e8f0"],
+    [875, 26, "#c84d52"]
+  ];
+
+
+  lights.forEach(([x, y, color], i) => {
+
+    const light = svgEl("circle", {
+      cx: x,
+      cy: y,
+      r: 4,
+      fill: color,
+      stroke: "#fff4d3",
+      "stroke-width": 1
+    }, garland);
+
+
+    // Мерцание яркости
+    svgEl("animate", {
+      attributeName: "opacity",
+      values: "0.3;1;0.5;1;0.3",
+      dur: `${2 + (i % 3) * 0.5}s`,
+      begin: `${i * 0.12}s`,
+      repeatCount: "indefinite"
+    }, light);
+
+
+    // Лёгкое изменение размера
+    svgEl("animate", {
+      attributeName: "r",
+      values: "3;5;3.5;4;3",
+      dur: "2.5s",
+      begin: `${i * 0.12}s`,
+      repeatCount: "indefinite"
+    }, light);
+
+  });
+
+
+  // ─── Маленькие звёздочки ───
+
+  [
+    [80, 65],
+    [165, 60],
+    [340, 60],
+    [570, 60],
+    [770, 65],
+    [830, 60]
+  ].forEach(([x, y]) => {
+
+    svgEl("text", {
+      x,
+      y,
+      fill: "#f4cf68",
+      "font-size": 12,
+      "text-anchor": "middle",
+      opacity: 0.9
+    }, garland).textContent = "✦";
+
+  });
+
+}
+
+
+// ========================================
+// СВЕТИЛЬНИКИ
+// ========================================
+
+function drawTorch(x, y) {
+
+  const group = svgEl("g", {}, sceneLayer);
+
+  svgEl("rect", {
+    x: x - 5, y, width: 10, height: 30,
+    fill: "#8b6747"
+  }, group);
+
+  svgEl("ellipse", {
+    cx: x, cy: y - 10, rx: 55, ry: 55,
+    fill: "url(#torchGlow)"
+  }, group);
+
+  svgEl("ellipse", {
+    cx: x, cy: y - 9, rx: 7, ry: 12,
+    fill: "#f5ba65"
+  }, group);
+
+  svgEl("ellipse", {
+    cx: x, cy: y - 11, rx: 3, ry: 7,
+    fill: "#fff0b5"
   }, group);
 }
 
@@ -744,16 +1201,459 @@ svgEl("image", {
 
 });
 
+// ========================================
+// НОВОГОДНЕЕ УКРАШЕНИЕ КОЛОНН
+// ========================================
+
+[125, 350, 550, 775].forEach(x => {
+
+  const decor = svgEl("g", {}, sceneLayer);
+
+  // ─── Хвойная гирлянда вокруг капители ───
+  svgEl("path", {
+    d: `
+      M ${x - 48} 105
+      Q ${x - 25} 125 ${x} 108
+      Q ${x + 25} 125 ${x + 48} 105
+    `,
+    fill: "none",
+    stroke: "#285d3d",
+    "stroke-width": 9,
+    "stroke-linecap": "round"
+  }, decor);
+
+  // ─── Хвойные веточки слева ───
+  for (let i = 0; i < 5; i++) {
+
+    const bx = x - 38 + i * 9;
+    const by = 111 + Math.sin(i * 0.8) * 5;
+
+    svgEl("ellipse", {
+      cx: bx,
+      cy: by - 5,
+      rx: 12,
+      ry: 4,
+      transform: `rotate(-35 ${bx} ${by - 5})`,
+      fill: "#39784d"
+    }, decor);
+
+    svgEl("ellipse", {
+      cx: bx,
+      cy: by + 4,
+      rx: 12,
+      ry: 4,
+      transform: `rotate(35 ${bx} ${by + 4})`,
+      fill: "#285d3d"
+    }, decor);
+  }
+
+  // ─── Хвойные веточки справа ───
+  for (let i = 0; i < 5; i++) {
+
+    const bx = x + 5 + i * 9;
+    const by = 111 + Math.sin(i * 0.8) * 5;
+
+    svgEl("ellipse", {
+      cx: bx,
+      cy: by - 5,
+      rx: 12,
+      ry: 4,
+      transform: `rotate(-35 ${bx} ${by - 5})`,
+      fill: "#39784d"
+    }, decor);
+
+    svgEl("ellipse", {
+      cx: bx,
+      cy: by + 4,
+      rx: 12,
+      ry: 4,
+      transform: `rotate(35 ${bx} ${by + 4})`,
+      fill: "#285d3d"
+    }, decor);
+  }
+
+  // ─── Новогодние шарики ───
+  const ornaments = [
+    [x - 35, 111, "#c84d52"],
+    [x - 17, 118, "#e7c96c"],
+    [x + 5, 110, "#d8e8f0"],
+    [x + 25, 118, "#c84d52"],
+    [x + 40, 108, "#e7c96c"]
+  ];
+
+  ornaments.forEach(([ox, oy, color]) => {
+
+    // Крепление шарика
+    svgEl("line", {
+      x1: ox,
+      y1: oy - 5,
+      x2: ox,
+      y2: oy - 1,
+      stroke: "#d6b16e",
+      "stroke-width": 1.5
+    }, decor);
+
+    // Шарик
+    svgEl("circle", {
+      cx: ox,
+      cy: oy + 2,
+      r: 5,
+      fill: color,
+      stroke: "#f4e4c5",
+      "stroke-width": 1
+    }, decor);
+
+    // Блик
+    svgEl("circle", {
+      cx: ox - 1.5,
+      cy: oy + 0.5,
+      r: 1.5,
+      fill: "#ffffff",
+      opacity: 0.7
+    }, decor);
+  });
+
+  // ─── Маленькие золотые звёзды ───
+  [
+    [x - 45, 100],
+    [x + 45, 100]
+  ].forEach(([sx, sy]) => {
+
+    svgEl("text", {
+      x: sx,
+      y: sy,
+      fill: "#f4cf68",
+      "font-size": 12,
+      "text-anchor": "middle"
+    }, decor).textContent = "✦";
+
+  });
+
+});
+
   // Растения по краям холла
 // Растения слева
-drawPlant(30, 455);
-drawPlant(75, 455);
-drawPlant(115, 455);
+drawPlant(30, 505);
+drawPlant(75, 505);
+drawPlant(115, 505);
 
 // Растения справа
 drawPlant(785, 455);
 drawPlant(825, 455);
 drawPlant(870, 455);
+
+  // ─── Новогодняя ёлка ───
+const tree = svgEl("g", {
+  transform: "translate(0, 100)"
+}, sceneLayer);
+
+// Ствол
+svgEl("rect", {
+  x: 834, y: 410,
+  width: 12, height: 25,
+  fill: "#79502e"
+}, tree);
+
+// Подставка
+svgEl("rect", {
+  x: 828, y: 430,
+  width: 24, height: 18,
+  rx: 3,
+  fill: "#8b5a35"
+}, tree);
+
+// Нижний ярус
+svgEl("polygon", {
+  points: "840,370 785,425 895,425",
+  fill: "#39865a",
+  stroke: "#1d5137",
+  "stroke-width": 2
+}, tree);
+
+// Средний ярус
+svgEl("polygon", {
+  points: "840,335 795,395 885,395",
+  fill: "#327b50",
+  stroke: "#1d5137",
+  "stroke-width": 2
+}, tree);
+
+// Верхний ярус
+svgEl("polygon", {
+  points: "840,300 805,365 875,365",
+  fill: "#276747",
+  stroke: "#1d5137",
+  "stroke-width": 2
+}, tree);
+
+// Звезда
+svgEl("polygon", {
+  points: "840,282 845,294 858,295 848,304 851,317 840,310 829,317 832,304 822,295 835,294",
+  fill: "#f4cf68",
+  stroke: "#c59a3c",
+  "stroke-width": 1.5
+}, tree);
+
+// ─── Гирлянда ───
+
+// Первая линия
+svgEl("path", {
+  d: "M 818 365 Q 840 375 862 365",
+  fill: "none",
+  stroke: "#f4cf68",
+  "stroke-width": 2,
+  "stroke-dasharray": "3 4"
+}, tree);
+
+// Вторая линия
+svgEl("path", {
+  d: "M 805 397 Q 840 407 875 397",
+  fill: "none",
+  stroke: "#f4cf68",
+  "stroke-width": 2,
+  "stroke-dasharray": "3 4"
+}, tree);
+
+// ─── Мерцающие огоньки ───
+const bulbs = [
+  [830, 350, "#c84d52", 0],
+  [850, 355, "#e7c96c", 0.4],
+  [818, 382, "#e7c96c", 0.8],
+  [858, 385, "#c84d52", 1.2],
+  [840, 395, "#d8e8f0", 0.2],
+  [810, 410, "#c84d52", 1.5],
+  [870, 410, "#e7c96c", 0.6],
+  [835, 418, "#d8e8f0", 1]
+];
+
+bulbs.forEach(([x, y, color, delay]) => {
+  const bulb = svgEl("circle", {
+    cx: x,
+    cy: y,
+    r: 5,
+    fill: color,
+    stroke: "#fff2d5",
+    "stroke-width": 1
+  }, tree);
+
+  // Мерцание яркости
+  svgEl("animate", {
+    attributeName: "opacity",
+    values: "0.3;1;0.45;1;0.3",
+    dur: "2.4s",
+    begin: `${delay}s`,
+    repeatCount: "indefinite"
+  }, bulb);
+
+  // Изменение размера огонька
+  svgEl("animate", {
+    attributeName: "r",
+    values: "4;6;4.5;5;4",
+    dur: "2.4s",
+    begin: `${delay}s`,
+    repeatCount: "indefinite"
+  }, bulb);
+});
+
+/// ═══════════════════════════════════════
+// ТАБЛИЧКИ ЛОКАЦИЙ ХОЛЛА
+// ═══════════════════════════════════════
+
+
+// ─── СТОЛОВАЯ ───
+
+const diningSign = svgEl("g", {
+  id: "diningSign",
+  cursor: "pointer"
+});
+
+// Основа
+diningSign.appendChild(svgEl("rect", {
+  x: 10,
+  y: 355,
+  width: 90,
+  height: 38,
+  rx: 6,
+  fill: "#8c3b32",
+  stroke: "#e7d2ad",
+  "stroke-width": 2.5
+}));
+
+// Тарелка
+diningSign.appendChild(svgEl("circle", {
+  cx: 60,
+  cy: 370,
+  r: 11,
+  fill: "none",
+  stroke: "#fff5df",
+  "stroke-width": 2
+}));
+
+diningSign.appendChild(svgEl("circle", {
+  cx: 60,
+  cy: 370,
+  r: 7,
+  fill: "none",
+  stroke: "#d6b16e",
+  "stroke-width": 1.5
+}));
+
+// Вилка
+diningSign.appendChild(svgEl("path", {
+  d: "M 36 360 L 36 367 M 32 360 L 32 365 M 40 360 L 40 365 M 36 367 L 36 379",
+  fill: "none",
+  stroke: "#fff5df",
+  "stroke-width": 2,
+  "stroke-linecap": "round"
+}));
+
+// Ложка
+diningSign.appendChild(svgEl("ellipse", {
+  cx: 84,
+  cy: 364,
+  rx: 3.5,
+  ry: 5,
+  fill: "none",
+  stroke: "#fff5df",
+  "stroke-width": 2
+}));
+
+diningSign.appendChild(svgEl("line", {
+  x1: 84,
+  y1: 369,
+  x2: 84,
+  y2: 379,
+  stroke: "#fff5df",
+  "stroke-width": 2,
+  "stroke-linecap": "round"
+}));
+
+// Подпись
+addText(diningSign, 60, 396, "СТОЛОВАЯ", {
+  fill: "#fff5df",
+  "font-family": "Georgia, serif",
+  "font-size": 9,
+  "font-weight": "bold",
+  "text-anchor": "middle"
+});
+
+sceneLayer.appendChild(diningSign);
+
+
+// ─── ГАРДЕРОБ ───
+
+const wardrobeSign = svgEl("g", {
+  id: "wardrobeSign",
+  cursor: "pointer"
+});
+
+// Основа
+wardrobeSign.appendChild(svgEl("rect", {
+  x: 400,
+  y: 355,
+  width: 100,
+  height: 28,
+  rx: 6,
+  fill: "#d9c5a3",
+  stroke: "#765b3c",
+  "stroke-width": 2.5
+}));
+
+// Вешалка
+wardrobeSign.appendChild(svgEl("path", {
+  d: "M 450 363 Q 450 358 454 358 Q 458 358 458 362 Q 458 365 454 367 L 435 376 L 465 376 L 450 368",
+  fill: "none",
+  stroke: "#765b3c",
+  "stroke-width": 2.5,
+  "stroke-linecap": "round",
+  "stroke-linejoin": "round"
+}));
+
+addText(wardrobeSign, 450, 395, "ГАРДЕРОБ", {
+  "font-size": 9,
+  "font-weight": "bold",
+  fill: "#493722",
+  "text-anchor": "middle"
+});
+
+sceneLayer.appendChild(wardrobeSign);
+
+
+// ─── БИБЛИОТЕКА ───
+
+const librarySign = svgEl("g", {
+  id: "librarySign",
+  cursor: "pointer"
+});
+
+// Основа
+librarySign.appendChild(svgEl("rect", {
+  x: 805,
+  y: 325,
+  width: 80,
+  height: 33,
+  rx: 6,
+  fill: "#c6d2c3",
+  stroke: "#526b53",
+  "stroke-width": 2.5
+}));
+
+// Открытая книга
+librarySign.appendChild(svgEl("path", {
+  d: "M 850 333 Q 841 329 832 332 L 832 346 Q 841 343 850 349 Q 859 343 868 346 L 868 332 Q 859 329 850 333 L 850 349",
+  fill: "#f4ead5",
+  stroke: "#526b53",
+  "stroke-width": 1.8,
+  "stroke-linejoin": "round"
+}));
+
+// Линии слева
+librarySign.appendChild(svgEl("line", {
+  x1: 840,
+  y1: 336,
+  x2: 839,
+  y2: 336,
+  stroke: "#9baf98",
+  "stroke-width": 1
+}));
+
+librarySign.appendChild(svgEl("line", {
+  x1: 840,
+  y1: 340,
+  x2: 839,
+  y2: 340,
+  stroke: "#9baf98",
+  "stroke-width": 1
+}));
+
+// Линии справа
+librarySign.appendChild(svgEl("line", {
+  x1: 861,
+  y1: 336,
+  x2: 860,
+  y2: 336,
+  stroke: "#9baf98",
+  "stroke-width": 1
+}));
+
+librarySign.appendChild(svgEl("line", {
+  x1: 861,
+  y1: 340,
+  x2: 840,
+  y2: 340,
+  stroke: "#9baf98",
+  "stroke-width": 1
+}));
+
+// Подпись
+addText(librarySign, 745, 395, "БИБЛИОТЕКА", {
+  "font-size": 9,
+  "font-weight": "bold",
+  fill: "#354d38",
+  "text-anchor": "middle"
+});
+
+sceneLayer.appendChild(librarySign);
 
   // Двери факультетов — без изменений
 doors.forEach(door => {
@@ -935,7 +1835,7 @@ function drawLexiconRoom() {
 
   // Книжные шкафы по бокам
   drawBookshelf(35, 115, 150, 300);
-  drawBookshelf(715, 115, 150, 300);
+  //drawBookshelf(715, 115, 150, 300);
 
   // Название аудитории — универсальное
   drawRoomTitle(
@@ -945,15 +1845,15 @@ function drawLexiconRoom() {
   );
 
   // Декоративные картины на стенах
-  roomRect(220, 125, 110, 90, "#8b6d49");
-  roomRect(228, 133, 94, 74, "#ead9b5");
+  //roomRect(220, 125, 110, 90, "#8b6d49");
+  //roomRect(228, 133, 94, 74, "#ead9b5");
 
-  roomRect(570, 125, 110, 90, "#8b6d49");
-  roomRect(578, 133, 94, 74, "#ead9b5");
+  //roomRect(570, 125, 110, 90, "#8b6d49");
+  //roomRect(578, 133, 94, 74, "#ead9b5");
 
   // Декоративные изображения в рамках
-  roomText("✦", 275, 180, 34, "#49634d");
-  roomText("✦", 625, 180, 34, "#49634d");
+  //roomText("✦", 275, 180, 34, "#49634d");
+  //roomText("✦", 625, 180, 34, "#49634d");
 
   // Центральный преподавательский стол
   drawDesk(300, 255, 300, 75, "#68472f");
@@ -1012,15 +1912,25 @@ function drawMorphologyRoom() {
   );
 
   // Декоративные панели на стенах
-  roomRect(100, 120, 155, 115, "#9c8157", "#72583c", 3);
-  roomRect(108, 128, 139, 99, "#e8dfc8", "#c0a780", 2);
+  //roomRect(100, 120, 155, 115, "#9c8157", "#72583c", 3);
+  //roomRect(108, 128, 139, 99, "#e8dfc8", "#c0a780", 2);
 
-  roomRect(645, 120, 155, 115, "#9c8157", "#72583c", 3);
-  roomRect(653, 128, 139, 99, "#e8dfc8", "#c0a780", 2);
+  //roomRect(645, 120, 155, 115, "#9c8157", "#72583c", 3);
+  //roomRect(653, 128, 139, 99, "#e8dfc8", "#c0a780", 2);
 
   // Декор панелей
-  roomText("✦", 178, 185, 42, "#49634d");
-  roomText("✦", 723, 185, 42, "#49634d");
+  //roomText("📖", 178, 185, 42, "#49634d");
+  //roomText("📖", 723, 185, 42, "#49634d");
+
+  // Левая панель
+  roomRect(15,   120, 155, 115, "#9c8157", "#72583c", 3);
+  roomRect(23,   128, 139,  99, "#e8dfc8", "#c0a780", 2);
+  roomText("📖", 85, 185, 42, "#49634d");   // x сдвинут на -108
+
+  // Правая панель
+  roomRect(735, 120, 155, 115, "#9c8157", "#72583c", 3); // не меняется, если холст 800
+  roomRect(743, 128, 139,  99, "#e8dfc8", "#c0a780", 2);
+  roomText("📖", 813, 185, 42, "#49634d");
 
   // Центральный большой стол для семинаров
   drawDesk(300, 255, 300, 75, "#68472f");
@@ -1068,33 +1978,34 @@ function drawMorphologyRoom() {
   roomRect(147, 377, 12, 24, "#73527b");
 
   // Шкаф с папками справа
-  roomRect(720, 260, 135, 155, "#68472f", "#4e3526", 3);
-  roomRect(730, 270, 115, 42, "#bda17a", "#68472f", 2);
-  roomRect(730, 318, 115, 42, "#bda17a", "#68472f", 2);
-  roomRect(730, 366, 115, 39, "#bda17a", "#68472f", 2);
+  //roomRect(720, 260, 135, 155, "#68472f", "#4e3526", 3);
+  //roomRect(730, 270, 115, 42, "#bda17a", "#68472f", 2);
+  //roomRect(730, 318, 115, 42, "#bda17a", "#68472f", 2);
+  //roomRect(730, 366, 115, 39, "#bda17a", "#68472f", 2);
 
   // Папки и материалы
-  roomRect(740, 277, 20, 29, "#8e4639");
-  roomRect(763, 280, 17, 26, "#38566b");
-  roomRect(784, 275, 22, 31, "#49634d");
-  roomRect(810, 282, 17, 24, "#b68d52");
+  //roomRect(740, 277, 20, 29, "#8e4639");
+  //roomRect(763, 280, 17, 26, "#38566b");
+  //roomRect(784, 275, 22, 31, "#49634d");
+  //roomRect(810, 282, 17, 24, "#b68d52");
 
-  roomRect(740, 325, 17, 29, "#49634d");
-  roomRect(761, 322, 23, 32, "#b68d52");
-  roomRect(789, 329, 16, 25, "#38566b");
-  roomRect(810, 324, 18, 30, "#8e4639");
+  //roomRect(740, 325, 17, 29, "#49634d");
+  //roomRect(761, 322, 23, 32, "#b68d52");
+  //roomRect(789, 329, 16, 25, "#38566b");
+  //roomRect(810, 324, 18, 30, "#8e4639");
 
-  roomRect(740, 373, 21, 28, "#38566b");
-  roomRect(766, 370, 17, 31, "#8e4639");
-  roomRect(787, 375, 20, 26, "#b68d52");
-  roomRect(812, 372, 15, 29, "#49634d");
+  //roomRect(740, 373, 21, 28, "#38566b");
+  //roomRect(766, 370, 17, 31, "#8e4639");
+  //roomRect(787, 375, 20, 26, "#b68d52");
+  //roomRect(812, 372, 15, 29, "#49634d");
+
 
   // Растения у шкафов
   roomRect(185, 390, 35, 35, "#8b6d49");
-  roomText("✿", 202, 385, 34, "#6d9872");
+  roomText("❁", 202, 385, 34, "#d2aa1a");
 
   roomRect(680, 390, 35, 35, "#8b6d49");
-  roomText("✿", 697, 385, 34, "#6d9872");
+  roomText("❁", 697, 385, 34, "#d2aa1a");
 
   // Игровой объект и выход
   drawTaskDesk();
@@ -1124,21 +2035,21 @@ function drawTextLabRoom() {
 
   // Растения на подоконнике
   roomRect(325, 225, 25, 30, "#8b6d49");
-  roomText("✿", 337, 225, 30, "#6d9872");
+  roomText("✾", 337, 225, 30, "#6d9872");
 
   roomRect(550, 225, 25, 30, "#8b6d49");
-  roomText("✿", 562, 225, 30, "#6d9872");
+  roomText("✾", 562, 225, 30, "#6d9872");
 
   // Декоративные панели на стенах
-  roomRect(70, 125, 150, 105, "#8c7651", "#72583c", 3);
-  roomRect(80, 135, 130, 85, "#e8dfc8", "#c0a780", 2);
+  //roomRect(70, 125, 150, 105, "#8c7651", "#72583c", 3);
+  //roomRect(80, 135, 130, 85, "#e8dfc8", "#c0a780", 2);
 
-  roomText("✦", 145, 185, 38, "#426477");
+  //roomText("✦", 145, 185, 38, "#426477");
 
-  roomRect(680, 125, 150, 105, "#8c7651", "#72583c", 3);
-  roomRect(690, 135, 130, 85, "#e8dfc8", "#c0a780", 2);
+  //roomRect(680, 125, 150, 105, "#8c7651", "#72583c", 3);
+  //roomRect(690, 135, 130, 85, "#e8dfc8", "#c0a780", 2);
 
-  roomText("✦", 755, 185, 38, "#426477");
+  //roomText("✦", 755, 185, 38, "#426477");
 
   // Кафедра преподавателя
   drawDesk(350, 285, 200, 60, "#68472f");
@@ -1152,29 +2063,29 @@ function drawTextLabRoom() {
 
   // Ряды студенческих парт
   drawDesk(150, 390, 155, 48, "#856044");
-  drawDesk(375, 390, 155, 48, "#856044");
+  //drawDesk(375, 390, 155, 48, "#856044");
   drawDesk(600, 390, 155, 48, "#856044");
 
   drawDesk(150, 475, 155, 48, "#856044");
-  drawDesk(375, 475, 155, 48, "#856044");
+  //drawDesk(375, 475, 155, 48, "#856044");
   drawDesk(600, 475, 155, 48, "#856044");
 
   // Стулья
   roomRect(190, 440, 55, 30, "#426477", "#344b55", 2, 5);
-  roomRect(415, 440, 55, 30, "#426477", "#344b55", 2, 5);
+  //roomRect(415, 440, 55, 30, "#426477", "#344b55", 2, 5);
   roomRect(640, 440, 55, 30, "#426477", "#344b55", 2, 5);
 
   roomRect(190, 525, 55, 30, "#426477", "#344b55", 2, 5);
-  roomRect(415, 525, 55, 30, "#426477", "#344b55", 2, 5);
+  //roomRect(415, 525, 55, 30, "#426477", "#344b55", 2, 5);
   roomRect(640, 525, 55, 30, "#426477", "#344b55", 2, 5);
 
   // Учебные материалы на партах
   roomRect(185, 365, 55, 17, "#e8dfc8", "#c0a780", 1);
-  roomRect(410, 365, 55, 17, "#e8dfc8", "#c0a780", 1);
+  //roomRect(410, 365, 55, 17, "#e8dfc8", "#c0a780", 1);
   roomRect(635, 365, 55, 17, "#e8dfc8", "#c0a780", 1);
 
   roomRect(185, 450, 55, 17, "#e8dfc8", "#c0a780", 1);
-  roomRect(410, 450, 55, 17, "#e8dfc8", "#c0a780", 1);
+  //roomRect(410, 450, 55, 17, "#e8dfc8", "#c0a780", 1);
   roomRect(635, 450, 55, 17, "#e8dfc8", "#c0a780", 1);
 
   // Небольшие шкафы по бокам
@@ -1192,26 +2103,26 @@ function drawTextLabRoom() {
   roomRect(83, 337, 12, 26, "#38566b");
   roomRect(100, 341, 14, 22, "#8e4639");
 
-  roomRect(765, 290, 90, 115, "#68472f", "#4e3526", 3);
+  //roomRect(765, 290, 90, 115, "#68472f", "#4e3526", 3);
 
-  roomRect(775, 300, 70, 30, "#bda17a", "#68472f", 2);
-  roomRect(775, 335, 70, 30, "#bda17a", "#68472f", 2);
-  roomRect(775, 370, 70, 25, "#bda17a", "#68472f", 2);
+  //roomRect(775, 300, 70, 30, "#bda17a", "#68472f", 2);
+  //roomRect(775, 335, 70, 30, "#bda17a", "#68472f", 2);
+  //roomRect(775, 370, 70, 25, "#bda17a", "#68472f", 2);
 
-  roomRect(785, 305, 12, 23, "#8e4639");
-  roomRect(800, 302, 15, 26, "#49634d");
-  roomRect(818, 306, 12, 22, "#38566b");
+  //roomRect(785, 305, 12, 23, "#8e4639");
+  //roomRect(800, 302, 15, 26, "#49634d");
+  //roomRect(818, 306, 12, 22, "#38566b");
 
-  roomRect(785, 340, 15, 23, "#38566b");
-  roomRect(803, 337, 12, 26, "#b68d52");
-  roomRect(820, 341, 14, 22, "#8e4639");
+  //roomRect(785, 340, 15, 23, "#38566b");
+  //roomRect(803, 337, 12, 26, "#b68d52");
+  //roomRect(820, 341, 14, 22, "#8e4639");
 
   // Растения в углах
   roomRect(145, 525, 35, 35, "#8b6d49");
-  roomText("✿", 162, 520, 34, "#6d9872");
+  roomText("❃", 162, 520, 34, "#d81f4d");
 
   roomRect(725, 525, 35, 35, "#8b6d49");
-  roomText("✿", 742, 520, 34, "#6d9872");
+  roomText("❃", 742, 520, 34, "#d81f4d");
 
   // Игровой объект и выход
   drawTaskDesk();
@@ -1233,15 +2144,15 @@ function drawNewsroom() {
   );
 
   // Декоративные панели на стене
-  roomRect(65, 120, 145, 100, "#8b6747", "#60452f", 3);
-  roomRect(75, 130, 125, 80, "#f0dfbd", "#c3a77f", 2);
+  //roomRect(65, 120, 145, 100, "#8b6747", "#60452f", 3);
+  //roomRect(75, 130, 125, 80, "#f0dfbd", "#c3a77f", 2);
 
-  roomText("✦", 137, 180, 38, "#8c3b32");
+  //roomText("✦", 137, 180, 38, "#8c3b32");
 
-  roomRect(690, 120, 145, 100, "#8b6747", "#60452f", 3);
-  roomRect(700, 130, 125, 80, "#f0dfbd", "#c3a77f", 2);
+  //roomRect(690, 120, 145, 100, "#8b6747", "#60452f", 3);
+  //roomRect(700, 130, 125, 80, "#f0dfbd", "#c3a77f", 2);
 
-  roomText("✦", 762, 180, 38, "#8c3b32");
+  //roomText("✦", 762, 180, 38, "#8c3b32");
 
   // Центральный редакционный стол
   drawDesk(280, 260, 340, 70, "#68472f");
@@ -1287,18 +2198,18 @@ function drawNewsroom() {
   roomRect(165, 390, 45, 5, "#39434a");
 
   // Газеты и бумаги
-  roomRect(110, 345, 65, 35, "#f5e8d0", "#8b6747", 1);
-  roomRect(118, 352, 48, 4, "#9b8b74");
-  roomRect(118, 361, 48, 4, "#9b8b74");
-  roomRect(118, 370, 35, 4, "#9b8b74");
+  //roomRect(110, 345, 65, 35, "#f5e8d0", "#8b6747", 1);
+  //roomRect(118, 352, 48, 4, "#9b8b74");
+  //roomRect(118, 361, 48, 4, "#9b8b74");
+  //roomRect(118, 370, 35, 4, "#9b8b74");
 
   // Рабочее место справа
-  drawDesk(610, 365, 190, 55, "#856044");
+  //drawDesk(610, 365, 190, 55, "#856044");
 
   // Фотоаппарат на столе
-  roomRect(665, 340, 55, 35, "#39434a", "#252c31", 3, 5);
-  roomRect(678, 330, 25, 12, "#39434a", "#252c31", 2, 3);
-  roomRect(682, 348, 20, 20, "#b7d0d2", "#252c31", 3, 10);
+  //roomRect(665, 340, 55, 35, "#39434a", "#252c31", 3, 5);
+  //roomRect(678, 330, 25, 12, "#39434a", "#252c31", 2, 3);
+  //roomRect(682, 348, 20, 20, "#b7d0d2", "#252c31", 3, 10);
 
   // Бумаги
   roomRect(730, 345, 55, 40, "#f0dfbd", "#8b6747", 1);
@@ -1308,34 +2219,34 @@ function drawNewsroom() {
 
   // Стулья
   roomRect(145, 430, 75, 40, "#8c3b32", "#60452f", 3, 6);
-  roomRect(655, 430, 75, 40, "#8c3b32", "#60452f", 3, 6);
+  //roomRect(655, 430, 75, 40, "#8c3b32", "#60452f", 3, 6);
 
   // Стеллаж с газетами и журналами
-  roomRect(45, 250, 75, 160, "#68472f", "#4e3526", 3);
+  roomRect(35, 250, 75, 160, "#68472f", "#4e3526", 3);
 
-  roomRect(53, 260, 59, 40, "#bda17a", "#68472f", 2);
-  roomRect(53, 305, 59, 40, "#bda17a", "#68472f", 2);
-  roomRect(53, 350, 59, 50, "#bda17a", "#68472f", 2);
+  roomRect(43, 260, 59, 40, "#bda17a", "#68472f", 2);
+  roomRect(43, 305, 59, 40, "#bda17a", "#68472f", 2);
+  roomRect(43, 350, 59, 50, "#bda17a", "#68472f", 2);
 
   // Газеты
-  roomRect(58, 266, 12, 30, "#f0dfbd");
-  roomRect(73, 264, 14, 32, "#8c3b32");
-  roomRect(90, 269, 15, 27, "#f0dfbd");
+  roomRect(48, 266, 12, 30, "#f0dfbd");
+  roomRect(63, 264, 14, 32, "#8c3b32");
+  roomRect(80, 269, 15, 27, "#f0dfbd");
 
-  roomRect(58, 311, 15, 30, "#38566b");
-  roomRect(77, 308, 12, 33, "#f0dfbd");
-  roomRect(93, 313, 12, 28, "#8c3b32");
+  roomRect(48, 311, 15, 30, "#38566b");
+  roomRect(67, 308, 12, 33, "#f0dfbd");
+  roomRect(83, 313, 12, 28, "#8c3b32");
 
-  roomRect(58, 357, 14, 38, "#8c3b32");
-  roomRect(76, 355, 14, 40, "#f0dfbd");
-  roomRect(94, 360, 12, 35, "#38566b");
+  roomRect(48, 357, 14, 38, "#8c3b32");
+  roomRect(66, 355, 14, 40, "#f0dfbd");
+  roomRect(84, 360, 12, 35, "#38566b");
 
   // Растения
-  roomRect(245, 410, 35, 35, "#8b6d49");
-  roomText("✿", 262, 405, 34, "#6d9872");
+  //roomRect(245, 410, 35, 35, "#8b6d49");
+  //roomText("✿", 262, 405, 34, "#6d9872");
 
-  roomRect(820, 410, 35, 35, "#8b6d49");
-  roomText("✿", 837, 405, 34, "#6d9872");
+  //roomRect(820, 410, 35, 35, "#8b6d49");
+  //roomText("✿", 837, 405, 34, "#6d9872");
 
   // Игровой объект и выход
   drawTaskDesk();
@@ -1427,11 +2338,11 @@ function drawHeadlineRoom() {
   });
 
   // Студийный свет справа
-  roomRect(730, 175, 65, 85, "#39434a", "#252c31", 3, 8);
-  roomRect(740, 185, 45, 65, "#f2e7c9", "#b6a27e", 2, 6);
+  //roomRect(730, 175, 65, 85, "#39434a", "#252c31", 3, 8);
+  //roomRect(740, 185, 45, 65, "#f2e7c9", "#b6a27e", 2, 6);
 
-  roomRect(755, 260, 15, 80, "#39434a");
-  roomRect(760, 330, 8, 50, "#39434a");
+  //roomRect(755, 260, 15, 80, "#39434a");
+  //roomRect(760, 330, 8, 50, "#39434a");
 
   addLine(sceneLayer, 764, 365, 735, 410, {
     stroke: "#39434a",
@@ -1665,11 +2576,11 @@ function drawMediaStudio() {
   roomRect(100, 393, 25, 20, "#8c3b32", "#60452f", 2, 4);
 
   // Стеллаж справа — книги и материалы
-  roomRect(755, 285, 100, 145, "#68472f", "#4e3526", 3);
+  //roomRect(755, 285, 100, 145, "#68472f", "#4e3526", 3);
 
-  roomRect(765, 295, 80, 38, "#bda17a", "#68472f", 2);
-  roomRect(765, 340, 80, 38, "#bda17a", "#68472f", 2);
-  roomRect(765, 385, 80, 35, "#bda17a", "#68472f", 2);
+  //roomRect(765, 295, 80, 38, "#bda17a", "#68472f", 2);
+  //roomRect(765, 340, 80, 38, "#bda17a", "#68472f", 2);
+  //roomRect(765, 385, 80, 35, "#bda17a", "#68472f", 2);
 
   // Книги и папки
   roomRect(775, 302, 12, 27, "#8c3b32");
@@ -1677,17 +2588,17 @@ function drawMediaStudio() {
   roomRect(811, 304, 12, 25, "#49634d");
   roomRect(828, 300, 12, 29, "#b68d52");
 
-  roomRect(775, 347, 15, 27, "#38566b");
-  roomRect(794, 345, 12, 29, "#8c3b32");
-  roomRect(810, 348, 16, 26, "#b68d52");
-  roomRect(830, 345, 10, 29, "#49634d");
+  //roomRect(775, 347, 15, 27, "#38566b");
+  //roomRect(794, 345, 12, 29, "#8c3b32");
+  //roomRect(810, 348, 16, 26, "#b68d52");
+  //roomRect(830, 345, 10, 29, "#49634d");
 
   // Растения в студии
-  roomRect(170, 430, 35, 35, "#8b6d49");
-  roomText("✿", 187, 425, 34, "#6d9872");
+  //roomRect(170, 430, 35, 35, "#8b6d49");
+  //roomText("✿", 187, 425, 34, "#6d9872");
 
-  roomRect(695, 430, 35, 35, "#8b6d49");
-  roomText("✿", 712, 425, 34, "#6d9872");
+  //roomRect(695, 430, 35, 35, "#8b6d49");
+  //roomText("✿", 712, 425, 34, "#6d9872");
 
   // Игровой объект и выход
   drawTaskDesk();
@@ -1790,6 +2701,17 @@ function drawLanguageClassroom() {
   roomRect(502, 341, 61, 22, "#e6c76c", "#e6c76c", 1);
   roomRect(502, 363, 61, 7, "#bd5651", "#bd5651", 1);
 
+ // ─── Япония ───
+roomRect(585, 330, 65, 42, "#ffffff", "#8c9692", 2);
+
+// Красный круг — солнце
+svgEl("circle", {
+  cx: 617.5,
+  cy: 351,
+  r: 12,
+  fill: "#bc4545"
+});
+
   // ─── Книжные шкафы ───
   // Левый шкаф
   roomRect(175, 125, 40, 255, "#ad8666", "#755a45", 4, 4);
@@ -1811,62 +2733,62 @@ function drawLanguageClassroom() {
   roomRect(200, 280, 5, 30, "#788c68", "#788c68", 1);
 
   // ─── Правый шкаф ───
-  roomRect(700, 125, 40, 255, "#ad8666", "#755a45", 4, 4);
-  roomRect(707, 138, 26, 55, "#d3b99b", "#755a45", 2);
-  roomRect(707, 200, 26, 55, "#d3b99b", "#755a45", 2);
-  roomRect(707, 262, 26, 55, "#d3b99b", "#755a45", 2);
+  roomRect(680, 125, 40, 255, "#ad8666", "#755a45", 4, 4);
+  roomRect(687, 138, 26, 55, "#d3b99b", "#755a45", 2);
+  roomRect(687, 200, 26, 55, "#d3b99b", "#755a45", 2);
+  roomRect(687, 262, 26, 55, "#d3b99b", "#755a45", 2);
 
-  roomRect(710, 147, 5, 37, "#bd7a67", "#bd7a67", 1);
-  roomRect(716, 141, 6, 43, "#597b87", "#597b87", 1);
-  roomRect(723, 152, 7, 32, "#d8bd77", "#d8bd77", 1);
+  roomRect(690, 147, 5, 37, "#bd7a67", "#bd7a67", 1);
+  roomRect(696, 141, 6, 43, "#597b87", "#597b87", 1);
+  roomRect(703, 152, 7, 32, "#d8bd77", "#d8bd77", 1);
 
-  roomRect(710, 211, 6, 36, "#d8bd77", "#d8bd77", 1);
-  roomRect(717, 204, 7, 43, "#788c68", "#788c68", 1);
-  roomRect(725, 216, 5, 31, "#a36d87", "#a36d87", 1);
+  roomRect(690, 211, 6, 36, "#d8bd77", "#d8bd77", 1);
+  roomRect(697, 204, 7, 43, "#788c68", "#788c68", 1);
+  roomRect(705, 216, 5, 31, "#a36d87", "#a36d87", 1);
 
-  roomRect(710, 274, 7, 36, "#597b87", "#597b87", 1);
-  roomRect(718, 268, 6, 42, "#bd7a67", "#bd7a67", 1);
-  roomRect(725, 280, 5, 30, "#d8bd77", "#d8bd77", 1);
+  roomRect(690, 274, 7, 36, "#597b87", "#597b87", 1);
+  roomRect(698, 268, 6, 42, "#bd7a67", "#bd7a67", 1);
+  roomRect(705, 280, 5, 30, "#d8bd77", "#d8bd77", 1);
 
   // ─── Глобус ───
-  svgEl("circle", {
-    cx: 785, cy: 210, r: 42,
-    fill: "#9bc5d4",
-    stroke: "#718c87",
-    strokeWidth: 4
-  });
+  //svgEl("circle", {
+    //cx: 785, cy: 210, r: 42,
+    //fill: "#9bc5d4",
+    //stroke: "#718c87",
+    //strokeWidth: 4
+  //});
 
-  svgEl("ellipse", {
-    cx: 785, cy: 210, rx: 18, ry: 42,
-    fill: "none",
-    stroke: "#718c87",
-    strokeWidth: 2
-  });
+  //svgEl("ellipse", {
+    //cx: 785, cy: 210, rx: 18, ry: 42,
+    //fill: "none",
+    //stroke: "#718c87",
+    //strokeWidth: 2
+  //});
 
-  svgEl("ellipse", {
-    cx: 785, cy: 210, rx: 42, ry: 16,
-    fill: "none",
-    stroke: "#718c87",
-    strokeWidth: 2
-  });
+  //svgEl("ellipse", {
+    //cx: 785, cy: 210, rx: 42, ry: 16,
+    //fill: "none",
+    //stroke: "#718c87",
+    //strokeWidth: 2
+  //});
 
-  svgEl("path", {
-    d: "M 770 180 Q 760 195 772 205 Q 760 220 778 235",
-    fill: "#83a98a",
-    stroke: "#83a98a",
-    strokeWidth: 3
-  });
+  //svgEl("path", {
+    //d: "M 770 180 Q 760 195 772 205 Q 760 220 778 235",
+    //fill: "#83a98a",
+    //stroke: "#83a98a",
+    //strokeWidth: 3
+  //});
 
-  svgEl("path", {
-    d: "M 795 185 Q 810 190 802 205 Q 815 220 798 230",
-    fill: "#83a98a",
-    stroke: "#83a98a",
-    strokeWidth: 3
-  });
+  //svgEl("path", {
+    //d: "M 795 185 Q 810 190 802 205 Q 815 220 798 230",
+    //fill: "#83a98a",
+    //stroke: "#83a98a",
+    //strokeWidth: 3
+  //});
 
   // Подставка глобуса
-  addLine(sceneLayer, 785, 250, 785, 270, "#7b6652", 5);
-  roomRect(765, 267, 40, 8, "#9c8063", "#725c47", 2, 3);
+  //addLine(sceneLayer, 785, 250, 785, 270, "#7b6652", 5);
+  //roomRect(765, 267, 40, 8, "#9c8063", "#725c47", 2, 3);
 
   // ─── Стол преподавателя ───
   roomRect(300, 405, 330, 72, "#b58b69", "#765b45", 4, 5);
@@ -1904,11 +2826,11 @@ function drawLanguageClassroom() {
 
   // ─── Декор ───
   // Постер справа
-  roomRect(755, 300, 100, 100, "#f0e8d5", "#9a8965", 3, 6);
-  roomText("HELLO!", 805, 330, 17, "#507b73");
-  roomText("BONJOUR", 805, 352, 13, "#bb7767");
-  roomText("GUTEN TAG", 805, 373, 11, "#6f8294");
-  roomText("HOLA", 805, 390, 13, "#b69b59");
+  //roomRect(755, 300, 100, 100, "#f0e8d5", "#9a8965", 3, 6);
+  //roomText("HELLO!", 805, 330, 17, "#507b73");
+  //roomText("BONJOUR", 805, 352, 13, "#bb7767");
+  //roomText("GUTEN TAG", 805, 373, 11, "#6f8294");
+  //roomText("HOLA", 805, 390, 13, "#b69b59");
 
   // Растение справа
   roomRect(820, 420, 42, 35, "#b78365", "#765d4b", 2, 5);
@@ -1946,7 +2868,10 @@ function drawLanguageClassroom() {
 function drawTranslationRoom() {
   drawRoomBackground("#d8d2c3", "#81796e", "#c9bda4");
 
-  drawRoomTitle("Аудитория № 2", "Иностранные языки", "#806344");
+  drawRoomTitle(
+    "Аудитория № 2",
+    "Иностранные языки",
+    "#806344");
 
   // ─── Большое окно ───
   roomRect(350, 115, 200, 130, "#c9e0e3", "#8a9388", 4, 5);
@@ -1964,42 +2889,42 @@ function drawTranslationRoom() {
     ["#405c78", "#7b5447", "#657a56", "#b28c5a"]
   );
 
-  drawBookshelf(
-    715, 130, 130, 280,
-    ["#405c78", "#7b5447", "#657a56", "#b28c5a"]
-  );
+  //drawBookshelf(
+    //715, 130, 130, 280,
+    //["#405c78", "#7b5447", "#657a56", "#b28c5a"]
+  //);
 
   // ─── Дополнительные книги на шкафах ───
   // Левый шкаф
-  roomRect(75, 145, 18, 45, "#b28c5a", "#b28c5a", 1);
-  roomRect(96, 150, 14, 40, "#405c78", "#405c78", 1);
-  roomRect(113, 140, 22, 50, "#7b5447", "#7b5447", 1);
-  roomRect(140, 155, 18, 35, "#657a56", "#657a56", 1);
+  //roomRect(75, 145, 18, 45, "#b28c5a", "#b28c5a", 1);
+  //roomRect(96, 150, 14, 40, "#405c78", "#405c78", 1);
+  //roomRect(113, 140, 22, 50, "#7b5447", "#7b5447", 1);
+  //roomRect(140, 155, 18, 35, "#657a56", "#657a56", 1);
 
   // Правый шкаф
-  roomRect(735, 145, 18, 45, "#657a56", "#657a56", 1);
-  roomRect(758, 150, 22, 40, "#7b5447", "#7b5447", 1);
-  roomRect(785, 140, 16, 50, "#b28c5a", "#b28c5a", 1);
-  roomRect(807, 155, 18, 35, "#405c78", "#405c78", 1);
+  //roomRect(735, 145, 18, 45, "#657a56", "#657a56", 1);
+  //roomRect(758, 150, 22, 40, "#7b5447", "#7b5447", 1);
+  //roomRect(785, 140, 16, 50, "#b28c5a", "#b28c5a", 1);
+  //roomRect(807, 155, 18, 35, "#405c78", "#405c78", 1);
 
   // ─── Картина на стене ───
-  roomRect(245, 125, 75, 85, "#e6dfcc", "#9a8975", 3, 5);
+  //roomRect(245, 125, 75, 85, "#e6dfcc", "#9a8975", 3, 5);
 
   // Абстрактная картина
-  svgEl("ellipse", {
-    cx: 282, cy: 168, rx: 24, ry: 29,
-    fill: "#b8a17a"
-  });
+  //svgEl("ellipse", {
+    //cx: 282, cy: 168, rx: 24, ry: 29,
+    //fill: "#b8a17a"
+  //});
 
-  svgEl("ellipse", {
-    cx: 268, cy: 160, rx: 13, ry: 19,
-    fill: "#7b9b88"
-  });
+  //svgEl("ellipse", {
+    //cx: 268, cy: 160, rx: 13, ry: 19,
+    //fill: "#7b9b88"
+  //});
 
-  svgEl("ellipse", {
-    cx: 293, cy: 178, rx: 13, ry: 17,
-    fill: "#b77f70"
-  });
+  //svgEl("ellipse", {
+    //cx: 293, cy: 178, rx: 13, ry: 17,
+    //fill: "#b77f70"
+  //});
 
   // ─── Настольная переводческая мастерская ───
   // Основной стол
@@ -2081,23 +3006,23 @@ function drawTranslationRoom() {
   roomRect(605, 380, 10, 30, "#77614c", "#77614c", 1);
 
   // ─── Часы ───
-  svgEl("circle", {
-    cx: 670, cy: 165, r: 25,
-    fill: "#eee5d3",
-    stroke: "#9a8975",
-    strokeWidth: 3
-  });
+  //svgEl("circle", {
+    //cx: 670, cy: 165, r: 25,
+    //fill: "#eee5d3",
+    //stroke: "#9a8975",
+    //strokeWidth: 3
+  //});
 
-  addLine(sceneLayer, 670, 165, 670, 150, {
-  stroke: "#806344",
-  "stroke-width": 3});
-  addLine(sceneLayer, 670, 165, 682, 169, {
-  stroke: "#806344",
-  "stroke-width": 3});
+  //addLine(sceneLayer, 670, 165, 670, 150, {
+  //stroke: "#806344",
+  //"stroke-width": 3});
+  //addLine(sceneLayer, 670, 165, 682, 169, {
+  //stroke: "#806344",
+  //"stroke-width": 3});
 
   // ─── Декоративная табличка ───
-  roomRect(370, 130, 160, 35, "#e8dfc9", "#a38b65", 2, 5);
-  roomText("LANGUAGE", 450, 153, 16, "#806344");
+  //roomRect(370, 130, 160, 35, "#e8dfc9", "#a38b65", 2, 5);
+  //roomText("LANGUAGE", 450, 153, 16, "#806344");
 
   // ─── Растение ───
   roomRect(190, 400, 40, 40, "#b78365", "#765d4b", 2, 5);
@@ -2150,44 +3075,47 @@ function drawTranslationRoom() {
 function drawCultureRoom() {
   drawRoomBackground("#d4d8cf", "#8b8273", "#b9c7b5");
 
-  drawRoomTitle("Аудитория № 3", "Иностранные языки", "#507b73");
+  drawRoomTitle(
+    "Аудитория № 3",
+    "Иностранные языки",
+    "#507b73");
 
   // ─── Окно ───
-  roomRect(55, 120, 150, 170, "#c9e0e3", "#87958b", 4, 5);
+  //roomRect(55, 120, 150, 170, "#c9e0e3", "#87958b", 4, 5);
 
   // Рама окна
-  roomRect(125, 125, 8, 155, "#938474", "#938474", 1);
-  roomRect(60, 200, 140, 7, "#938474", "#938474", 1);
+  //roomRect(125, 125, 8, 155, "#938474", "#938474", 1);
+  //roomRect(60, 200, 140, 7, "#938474", "#938474", 1);
 
   // Подоконник
-  roomRect(45, 290, 170, 12, "#b49a7b", "#796550", 2, 3);
+  //roomRect(45, 290, 170, 12, "#b49a7b", "#796550", 2, 3);
 
   // Цветок на подоконнике
-  roomRect(90, 265, 40, 25, "#b78365", "#765d4b", 2, 4);
-  svgEl("ellipse", { cx: 110, cy: 255, rx: 17, ry: 22, fill: "#7ca782" });
-  svgEl("ellipse", { cx: 94, cy: 248, rx: 13, ry: 19, fill: "#95bd91" });
-  svgEl("ellipse", { cx: 125, cy: 248, rx: 13, ry: 19, fill: "#95bd91" });
+  //roomRect(90, 265, 40, 25, "#b78365", "#765d4b", 2, 4);
+  //svgEl("ellipse", { cx: 110, cy: 255, rx: 17, ry: 22, fill: "#7ca782" });
+  //svgEl("ellipse", { cx: 94, cy: 248, rx: 13, ry: 19, fill: "#95bd91" });
+  //svgEl("ellipse", { cx: 125, cy: 248, rx: 13, ry: 19, fill: "#95bd91" });
 
   // ─── Постеры на стене ───
-  roomRect(235, 120, 105, 110, "#eee5d3", "#9a8975", 3, 5);
+  //roomRect(235, 120, 105, 110, "#eee5d3", "#9a8975", 3, 5);
 
   // Постер с архитектурой
-  roomRect(245, 132, 85, 85, "#c7d8d0", "#b4a58d", 1, 3);
+  //roomRect(245, 132, 85, 85, "#c7d8d0", "#b4a58d", 1, 3);
 
   // Условный силуэт города
-  roomRect(250, 175, 18, 42, "#9a8975", "#9a8975", 1);
-  roomRect(270, 160, 22, 57, "#b78365", "#b78365", 1);
-  roomRect(295, 170, 15, 47, "#7b9b88", "#7b9b88", 1);
-  roomRect(315, 150, 12, 67, "#9a8975", "#9a8975", 1);
+  //roomRect(250, 175, 18, 42, "#9a8975", "#9a8975", 1);
+  //roomRect(270, 160, 22, 57, "#b78365", "#b78365", 1);
+  //roomRect(295, 170, 15, 47, "#7b9b88", "#7b9b88", 1);
+  //roomRect(315, 150, 12, 67, "#9a8975", "#9a8975", 1);
 
   // ─── Второй постер ───
-  roomRect(650, 125, 110, 100, "#eee5d3", "#9a8975", 3, 5);
-  roomText("EXPLORE", 705, 153, 16, "#507b73");
-  roomText("THE WORLD", 705, 175, 13, "#806344");
+  //roomRect(650, 125, 110, 100, "#eee5d3", "#9a8975", 3, 5);
+  //roomText("EXPLORE", 705, 153, 16, "#507b73");
+  //roomText("THE WORLD", 705, 175, 13, "#806344");
 
   // Декоративные линии
-  addLine(sceneLayer, 675, 190, 735, 190, "#b49a7b", 2);
-  addLine(sceneLayer, 685, 200, 725, 200, "#b49a7b", 2);
+  //addLine(sceneLayer, 675, 190, 735, 190, "#b49a7b", 2);
+  //addLine(sceneLayer, 685, 200, 725, 200, "#b49a7b", 2);
 
   // ─── Полки с сувенирами ───
   roomRect(270, 255, 370, 12, "#a78a68", "#745c45", 2, 3);
@@ -2279,15 +3207,15 @@ function drawCultureRoom() {
   roomRect(190, 440, 12, 25, "#76563d", "#6d4a32", 1, 3);
 
   // ─── Кресло справа ───
-  roomRect(685, 370, 115, 75, "#718b9a", "#506878", 4, 12);
-  roomRect(695, 345, 95, 55, "#829dac", "#506878", 3, 10);
+  //roomRect(685, 370, 115, 75, "#718b9a", "#506878", 4, 12);
+  //roomRect(695, 345, 95, 55, "#829dac", "#506878", 3, 10);
 
   // Подушка
-  roomRect(710, 365, 65, 45, "#d3b78e", "#a38b65", 2, 8);
+  //roomRect(710, 365, 65, 45, "#d3b78e", "#a38b65", 2, 8);
 
   // Ножки кресла
-  roomRect(700, 440, 12, 25, "#76563d", "#6d4a32", 1, 3);
-  roomRect(775, 440, 12, 25, "#76563d", "#6d4a32", 1, 3);
+  //roomRect(700, 440, 12, 25, "#76563d", "#6d4a32", 1, 3);
+  //roomRect(775, 440, 12, 25, "#76563d", "#6d4a32", 1, 3);
 
   // ─── Круглый журнальный столик ───
   svgEl("ellipse", {
@@ -2404,6 +3332,1241 @@ function drawClassroom() {
   }
 }
 
+// ========================================
+// СТОЛОВАЯ — ТЕСТОВАЯ СЦЕНА
+// ========================================
+
+// ========================================
+// СТОЛОВАЯ — СТОЙКА РАЗДАЧИ
+// ========================================
+
+function drawDiningRoom() {
+  sceneLayer.innerHTML = "";
+
+  // ─── Вспомогательные функции ───
+
+  function rect(x, y, w, h, fill, stroke = "none", sw = 1, rx = 0) {
+    sceneLayer.appendChild(svgEl("rect", {
+      x, y, width: w, height: h,
+      fill, stroke,
+      "stroke-width": sw,
+      rx
+    }));
+  }
+
+  function line(x1, y1, x2, y2, color, sw = 2) {
+    sceneLayer.appendChild(svgEl("line", {
+      x1, y1, x2, y2,
+      stroke: color,
+      "stroke-width": sw,
+      "stroke-linecap": "round"
+    }));
+  }
+
+  function text(x, y, value, size, color, weight = "normal", anchor = "middle") {
+    const t = svgEl("text", {
+      x, y,
+      fill: color,
+      "font-family": "Georgia, serif",
+      "font-size": size,
+      "font-weight": weight,
+      "text-anchor": anchor
+    });
+
+    t.textContent = value;
+    sceneLayer.appendChild(t);
+    return t;
+  }
+
+  function circle(cx, cy, r, fill, stroke = "none", sw = 1) {
+    sceneLayer.appendChild(svgEl("circle", {
+      cx, cy, r, fill, stroke, "stroke-width": sw
+    }));
+  }
+
+  // ========================================
+  // СТЕНЫ И ПОЛ
+  // ========================================
+
+  rect(0, 0, 900, 600, "#eadcc5");
+
+  // Верхняя часть стены
+  rect(0, 0, 900, 430, "#eadcc5");
+
+  // Панели на стенах
+  rect(0, 300, 900, 130, "#d5b995");
+
+  // Вертикальные декоративные панели
+  for (let x = 30; x < 900; x += 110) {
+    line(x, 300, x, 430, "#b99770", 2);
+  }
+
+  // Плинтус
+  rect(0, 425, 900, 12, "#79563e");
+
+  // Пол
+  rect(0, 437, 900, 163, "#b88c62");
+
+  // Плитки пола
+  for (let x = 0; x <= 900; x += 100) {
+    line(x, 437, x, 600, "#9d754f", 1);
+  }
+
+  for (let y = 470; y < 600; y += 45) {
+    line(0, y, 900, y, "#9d754f", 1);
+  }
+
+  // ========================================
+  // ОКНА
+  // ========================================
+
+  // Окно слева
+  //rect(55, 55, 175, 175, "#a9c9d4", "#8c6246", 8);
+
+  // Светлые блики
+  //rect(65, 65, 155, 155, "#d6e8e8");
+
+  // Стёкла
+  //rect(72, 72, 68, 68, "#a8cbd9");
+  //rect(145, 72, 68, 68, "#b8d5df");
+  //rect(72, 145, 68, 68, "#b8d5df");
+  //rect(145, 145, 68, 68, "#a8cbd9");
+
+  // Рамы
+  //rect(137, 65, 8, 160, "#8c6246");
+  //rect(65, 137, 160, 8, "#8c6246");
+
+  // Подоконник
+  //rect(45, 230, 195, 12, "#8c6246");
+
+// ========================================
+// ЧАСЫ
+// ========================================
+
+circle(450, 45, 30, "#f7ead3", "#76543d", 4);
+circle(450, 45, 24, "#fff8e9", "#b28a62", 1.5);
+
+// Стрелки часов
+line(450, 45, 450, 28, "#684735", 3);
+line(450, 45, 463, 52, "#684735", 3);
+circle(450, 45, 3, "#684735");
+
+  // ========================================
+// МЕНЮ
+// ========================================
+
+const menu = svgEl("g", {
+  id: "diningMenu",
+  cursor: "pointer"
+});
+
+// Внешняя рамка
+menu.appendChild(svgEl("rect", {
+  x: 40, y: 55,
+  width: 200, height: 155,
+  rx: 8,
+  fill: "#5b4937",
+  stroke: "#382d23",
+  "stroke-width": 4
+}));
+
+// Внутренняя поверхность
+menu.appendChild(svgEl("rect", {
+  x: 48, y: 63,
+  width: 184, height: 139,
+  rx: 4,
+  fill: "#f5e8cc"
+}));
+
+function menuText(y, value, size, bold = false) {
+  const t = svgEl("text", {
+    x: 140,
+    y,
+    fill: "#684735",
+    "font-family": "Georgia, serif",
+    "font-size": size,
+    "font-weight": bold ? "bold" : "normal",
+    "text-anchor": "middle"
+  });
+
+  t.textContent = value;
+  menu.appendChild(t);
+}
+
+// Текст меню
+menuText(90, "МЕНЮ", 24, true);
+menuText(115, "Супы • Гарниры", 14);
+menuText(137, "Мясные блюда • Салаты", 13);
+menuText(159, "Компоты • Выпечка", 14);
+menuText(184, "Приятного аппетита!", 12);
+
+sceneLayer.appendChild(menu);
+
+  // ========================================
+  // СТОЙКА РАЗДАЧИ
+  // ========================================
+
+  // Задняя часть стойки
+  rect(270, 245, 600, 115, "#b7a18a", "#75563d", 3);
+
+  // Металлическая столешница
+  rect(255, 235, 625, 18, "#c8c9c5", "#777b78", 3, 3);
+
+  // Блики на металле
+  rect(260, 239, 615, 4, "#e9ece9");
+
+  // Передняя декоративная панель
+  rect(270, 255, 600, 105, "#8c6246", "#684735", 3);
+
+  // Панели стойки
+  for (let x = 285; x < 870; x += 100) {
+    rect(x, 265, 85, 85, "#a77e59", "#684735", 2, 3);
+  }
+
+  // Нижняя часть стойки
+  rect(270, 360, 600, 18, "#684735");
+
+  // ========================================
+  // ВИТРИНА С ЕДОЙ
+  // ========================================
+
+  // Основа витрины
+  rect(285, 155, 560, 80, "#b5b9b7", "#777b78", 3);
+
+  // Стеклянная часть
+  rect(295, 95, 540, 60, "#dce9e5", "#8b9994", 3);
+
+  // Стеклянные блики
+  rect(300, 100, 530, 5, "#ffffff", "none");
+  rect(300, 105, 8, 45, "#ffffff", "none");
+
+  // Разделители витрины
+  line(430, 100, 430, 150, "#a0aaa5", 3);
+  line(565, 100, 565, 150, "#a0aaa5", 3);
+  line(700, 100, 700, 150, "#a0aaa5", 3);
+
+  // ─── Лоток 1: котлеты ───
+
+  rect(310, 160, 105, 65, "#d5d5d0", "#777b78", 2, 4);
+
+  // Котлеты
+  circle(335, 185, 15, "#9a5838", "#75452f", 2);
+  circle(380, 185, 15, "#9a5838", "#75452f", 2);
+  circle(335, 207, 12, "#b47748", "#75452f", 1.5);
+  circle(380, 207, 12, "#b47748", "#75452f", 1.5);
+
+  // ─── Лоток 2: гарнир ───
+
+  rect(445, 160, 105, 65, "#d5d5d0", "#777b78", 2, 4);
+
+  // Картофель
+  for (let i = 0; i < 12; i++) {
+    circle(
+      455 + (i % 4) * 22,
+      175 + Math.floor(i / 4) * 15,
+      7,
+      "#e5c77d",
+      "#b99b5c",
+      1
+    );
+  }
+
+  // ─── Лоток 3: салат ───
+
+  rect(580, 160, 105, 65, "#d5d5d0", "#777b78", 2, 4);
+
+  // Овощи
+  circle(600, 180, 10, "#6f9b58");
+  circle(620, 190, 10, "#b74e45");
+  circle(640, 178, 10, "#6f9b58");
+  circle(660, 195, 10, "#e1b65e");
+  circle(620, 210, 10, "#b74e45");
+  circle(645, 210, 8, "#6f9b58");
+
+  // ─── Лоток 4: выпечка ───
+
+  rect(715, 160, 105, 65, "#d5d5d0", "#777b78", 2, 4);
+
+  // Булочки
+  circle(740, 185, 14, "#d8a25e", "#a9753d", 2);
+  circle(780, 185, 14, "#d8a25e", "#a9753d", 2);
+  circle(740, 207, 11, "#c58b4c", "#a9753d", 2);
+  circle(780, 207, 11, "#c58b4c", "#a9753d", 2);
+
+  // ========================================
+  // ПОДНОСЫ
+  // ========================================
+
+  // Стопка подносов на левом краю стойки
+  //rect(35, 345, 155, 18, "#b6b9b8", "#777b78", 2, 4);
+  //rect(40, 330, 150, 15, "#c6c9c7", "#777b78", 2, 4);
+  //rect(45, 315, 145, 15, "#d3d5d3", "#777b78", 2, 4);
+  //rect(50, 300, 140, 15, "#e1e3e1", "#777b78", 2, 4);
+
+  // ========================================
+  // ПОЛКИ С ПОСУДОЙ
+  // ========================================
+
+  // Стеллаж справа
+  rect(720, 390, 155, 38, "#8c6246", "#684735", 3);
+  rect(720, 315, 155, 12, "#8c6246", "#684735", 2);
+  rect(720, 240, 155, 12, "#8c6246", "#684735", 2);
+
+  // Вертикальные стойки
+  rect(730, 240, 10, 188, "#79563e");
+  rect(855, 240, 10, 188, "#79563e");
+
+  // ========================================
+  // ТАРЕЛКИ НА ВЕРХНЕЙ ПОЛКЕ
+  // ========================================
+
+  for (let i = 0; i < 5; i++) {
+    const x = 750 + i * 22;
+
+    sceneLayer.appendChild(svgEl("ellipse", {
+      cx: x,
+      cy: 230,
+      rx: 15,
+      ry: 5,
+      fill: "#f6f1e6",
+      stroke: "#aaa69c",
+      "stroke-width": 1.5
+    }));
+
+    sceneLayer.appendChild(svgEl("ellipse", {
+      cx: x,
+      cy: 225,
+      rx: 13,
+      ry: 5,
+      fill: "#fffaf0",
+      stroke: "#aaa69c",
+      "stroke-width": 1
+    }));
+  }
+
+  // ========================================
+  // ЧАШКИ НА СРЕДНЕЙ ПОЛКЕ
+  // ========================================
+
+  for (let i = 0; i < 4; i++) {
+    const x = 750 + i * 28;
+
+    rect(x, 270, 20, 28, "#f5eee0", "#aaa69c", 1.5, 4);
+
+    sceneLayer.appendChild(svgEl("path", {
+      d: `M ${x + 20} 276 Q ${x + 32} 276 ${x + 32} 285 Q ${x + 32} 294 ${x + 20} 294`,
+      fill: "none",
+      stroke: "#aaa69c",
+      "stroke-width": 2
+    }));
+  }
+
+  // ========================================
+  // СТАКАНЫ НА НИЖНЕЙ ПОЛКЕ
+  // ========================================
+
+  for (let i = 0; i < 5; i++) {
+    const x = 745 + i * 25;
+
+    sceneLayer.appendChild(svgEl("path", {
+      d: `M ${x} 335 L ${x + 18} 335 L ${x + 15} 370 L ${x + 3} 370 Z`,
+      fill: "#c8e0e5",
+      stroke: "#82999e",
+      "stroke-width": 1.5
+    }));
+
+    line(x + 4, 342, x + 14, 342, "#e8f5f6", 1.5);
+  }
+
+  // ========================================
+  // ТАБЛИЧКИ
+  // ========================================
+
+  // Надпись над стойкой
+  //rect(290, 390, 360, 35, "#f3e5c8", "#8c6246", 2, 5);
+  //text(470, 414, "ВЫБИРАЙТЕ — ПРИЯТНОГО АППЕТИТА!", 16, "#684735", "bold");
+
+  // ========================================
+  // ИНТЕРАКТИВНЫЕ ЗОНЫ
+  // ========================================
+
+  // Меню
+  menu.setAttribute("data-interactive", "menu");
+
+  // Витрина с едой
+  const foodZone = svgEl("rect", {
+    x: 295,
+    y: 95,
+    width: 540,
+    height: 130,
+    fill: "transparent",
+    cursor: "pointer",
+    "data-interactive": "food"
+  });
+
+  sceneLayer.appendChild(foodZone);
+
+  // Полки с посудой
+  const dishZone = svgEl("rect", {
+    x: 720,
+    y: 240,
+    width: 155,
+    height: 188,
+    fill: "transparent",
+    cursor: "pointer",
+    "data-interactive": "dishes"
+  });
+
+  sceneLayer.appendChild(dishZone);
+
+  // Подносы
+  const trayZone = svgEl("rect", {
+    x: 35,
+    y: 300,
+    width: 155,
+    height: 63,
+    fill: "transparent",
+    cursor: "pointer",
+    "data-interactive": "trays"
+  });
+
+  sceneLayer.appendChild(trayZone);
+
+  // ========================================
+  // НАЗВАНИЕ КОМНАТЫ
+  // ========================================
+
+  //text(450, 490, "СТОЛОВАЯ", 28, "#684735", "bold");
+}
+
+// ========================================
+// ГАРДЕРОБ
+// ========================================
+
+function drawWardrobeRoom() {
+  sceneLayer.innerHTML = "";
+
+  // ─── Вспомогательные функции ───
+
+  function line(x1, y1, x2, y2, color, sw = 2) {
+    sceneLayer.appendChild(svgEl("line", {
+      x1, y1, x2, y2,
+      stroke: color,
+      "stroke-width": sw,
+      "stroke-linecap": "round"
+    }));
+  }
+
+  function circle(cx, cy, r, fill, stroke = "none", sw = 1) {
+    sceneLayer.appendChild(svgEl("circle", {
+      cx, cy, r, fill, stroke,
+      "stroke-width": sw
+    }));
+  }
+
+  // ─── Стены ───
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 0, y: 0,
+    width: 900, height: 420,
+    fill: "#e4d5bd"
+  }));
+
+  // Панели на стенах
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 0, y: 270,
+    width: 900, height: 150,
+    fill: "#b9916b"
+  }));
+
+  // ─── Пол ───
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 0, y: 420,
+    width: 900, height: 180,
+    fill: "#8b684d"
+  }));
+
+  // Половицы
+  for (let y = 440; y < 600; y += 40) {
+    line(0, y, 900, y, "#70513c", 2);
+  }
+
+  for (let x = 100; x < 900; x += 150) {
+    line(x, 420, x, 600, "#70513c", 1.5);
+  }
+
+  // ─── Табличка ───
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 330, y: 25,
+    width: 240, height: 60,
+    rx: 8,
+    fill: "#674a35",
+    stroke: "#3e2d20",
+    "stroke-width": 4
+  }));
+
+  const sign = svgEl("text", {
+    x: 450, y: 64,
+    fill: "#f5e8cc",
+    "font-family": "Georgia, serif",
+    "font-size": 30,
+    "font-weight": "bold",
+    "text-anchor": "middle"
+  });
+
+  sign.textContent = "ГАРДЕРОБ";
+  sceneLayer.appendChild(sign);
+
+  // ─── Вешалка ───
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 90, y: 140,
+    width: 700, height: 18,
+    rx: 8,
+    fill: "#674a35"
+  }));
+
+  // Опоры вешалки
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 110, y: 155,
+    width: 12, height: 170,
+    fill: "#674a35"
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 758, y: 155,
+    width: 12, height: 170,
+    fill: "#674a35"
+  }));
+
+  // ─── Вешалки ───
+
+  function drawHanger(x, y) {
+    const g = svgEl("g");
+
+    g.appendChild(svgEl("path", {
+      d: `M ${x} ${y}
+          Q ${x-15} ${y+5} ${x-35} ${y+25}
+          L ${x+35} ${y+25}
+          Q ${x+15} ${y+5} ${x} ${y}`,
+      fill: "none",
+      stroke: "#d6b27c",
+      "stroke-width": 5,
+      "stroke-linecap": "round"
+    }));
+
+    g.appendChild(svgEl("path", {
+      d: `M ${x} ${y}
+          Q ${x-8} ${y-12} ${x} ${y-18}
+          Q ${x+12} ${y-15} ${x+3} ${y-8}`,
+      fill: "none",
+      stroke: "#d6b27c",
+      "stroke-width": 4
+    }));
+
+    sceneLayer.appendChild(g);
+  }
+
+  // ─── Пальто ───
+
+  function drawCoat(x, y, color) {
+    const g = svgEl("g", {
+      cursor: "pointer"
+    });
+
+    // Корпус
+    g.appendChild(svgEl("path", {
+      d: `M ${x-30} ${y}
+          L ${x-48} ${y+25}
+          L ${x-38} ${y+50}
+          L ${x-32} ${y+42}
+          L ${x-35} ${y+105}
+          L ${x+35} ${y+105}
+          L ${x+32} ${y+42}
+          L ${x+38} ${y+50}
+          L ${x+48} ${y+25}
+          L ${x+30} ${y}`,
+      fill: color,
+      stroke: "#49382b",
+      "stroke-width": 3,
+      "stroke-linejoin": "round"
+    }));
+
+    // Воротник
+    g.appendChild(svgEl("path", {
+      d: `M ${x-30} ${y}
+          L ${x-10} ${y+20}
+          L ${x} ${y+5}
+          L ${x+10} ${y+20}
+          L ${x+30} ${y}`,
+      fill: "#e1c6a1",
+      stroke: "#49382b",
+      "stroke-width": 2
+    }));
+
+    // Пуговицы
+    for (let by = y+35; by < y+85; by += 20) {
+      circle(x, by, 3, "#e7c68c");
+    }
+
+    // Карманы
+    g.appendChild(svgEl("rect", {
+      x: x-23, y: y+65,
+      width: 16, height: 20,
+      rx: 2,
+      fill: "none",
+      stroke: "#49382b",
+      "stroke-width": 2
+    }));
+
+    g.appendChild(svgEl("rect", {
+      x: x+7, y: y+65,
+      width: 16, height: 20,
+      rx: 2,
+      fill: "none",
+      stroke: "#49382b",
+      "stroke-width": 2
+    }));
+
+    sceneLayer.appendChild(g);
+  }
+
+  // Пальто разных цветов
+  drawHanger(200, 145);
+  drawCoat(200, 175, "#71869a");
+
+  drawHanger(350, 145);
+  drawCoat(350, 175, "#9b5547");
+
+  drawHanger(500, 145);
+  drawCoat(500, 175, "#697b55");
+
+  drawHanger(650, 145);
+  drawCoat(650, 175, "#c09a62");
+
+  // ─── Шарф ───
+
+  sceneLayer.appendChild(svgEl("path", {
+    d: "M 735 160 Q 750 190 740 235 L 765 235 Q 780 190 770 160",
+    fill: "#a54e52",
+    stroke: "#49382b",
+    "stroke-width": 3
+  }));
+
+  // Бахрома шарфа
+  for (let x = 742; x <= 765; x += 6) {
+    line(x, 235, x, 250, "#a54e52", 3);
+  }
+
+  // ─── Полка с шапками ───
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 100, y: 340,
+    width: 700, height: 18,
+    fill: "#674a35"
+  }));
+
+  // Шапка 1
+  sceneLayer.appendChild(svgEl("path", {
+    d: "M 180 340 Q 185 295 220 295 Q 255 295 260 340 Z",
+    fill: "#71869a",
+    stroke: "#49382b",
+    "stroke-width": 3
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 175, y: 330,
+    width: 90, height: 15,
+    rx: 5,
+    fill: "#526779"
+  }));
+
+  // Шапка 2
+  sceneLayer.appendChild(svgEl("path", {
+    d: "M 370 340 Q 375 295 410 295 Q 445 295 450 340 Z",
+    fill: "#9b5547",
+    stroke: "#49382b",
+    "stroke-width": 3
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 365, y: 330,
+    width: 90, height: 15,
+    rx: 5,
+    fill: "#753d34"
+  }));
+
+  // Шапка 3
+  sceneLayer.appendChild(svgEl("path", {
+    d: "M 560 340 Q 565 295 600 295 Q 635 295 640 340 Z",
+    fill: "#697b55",
+    stroke: "#49382b",
+    "stroke-width": 3
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 555, y: 330,
+    width: 90, height: 15,
+    rx: 5,
+    fill: "#506044"
+  }));
+
+  // ─── Зеркало ───
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 45, y: 170,
+    width: 95, height: 155,
+    rx: 12,
+    fill: "#674a35",
+    stroke: "#3e2d20",
+    "stroke-width": 4
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 55, y: 180,
+    width: 75, height: 135,
+    rx: 8,
+    fill: "#b8d0d4",
+    stroke: "#d9c5a3",
+    "stroke-width": 3
+  }));
+
+  // Блик в зеркале
+  //line(70, 195, 100, 220, "#e8f2ef", 5);
+  //line(70, 200, 70, 245, "#e8f2ef", 3);
+
+  // ─── Стойка гардероба ───
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 270, y: 410,
+    width: 360, height: 70,
+    rx: 8,
+    fill: "#8b6041",
+    stroke: "#543b29",
+    "stroke-width": 4
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 280, y: 420,
+    width: 340, height: 12,
+    fill: "#b58a62"
+  }));
+
+  // Столешница
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 250, y: 400,
+    width: 400, height: 20,
+    rx: 5,
+    fill: "#674a35",
+    stroke: "#3e2d20",
+    "stroke-width": 3
+  }));
+
+  // Ножки
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 290, y: 480,
+    width: 20, height: 65,
+    fill: "#674a35"
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 590, y: 480,
+    width: 20, height: 65,
+    fill: "#674a35"
+  }));
+
+  // Табличка на стойке
+  //const counterSign = svgEl("text", {
+    //x: 450, y: 460,
+    //fill: "#f5e8cc",
+    //"font-family": "Georgia, serif",
+    //"font-size": 22,
+    //"font-weight": "bold",
+    //"text-anchor": "middle"
+  //});
+
+  // Надпись на стойке
+addText(sceneLayer, 450, 462, "ГАРДЕРОБ", {
+  fill: "#f5e8cc",
+  "font-family": "Georgia, serif",
+  "font-size": 22,
+  "font-weight": "bold",
+  "text-anchor": "middle"
+});
+
+  // ─── Интерактивные зоны ───
+
+  const wardrobeZones = [
+    {id: "clothes", x: 150, y: 150, width: 570, height: 150},
+    {id: "mirror", x: 40, y: 160, width: 110, height: 180},
+    {id: "hats", x: 150, y: 285, width: 520, height: 80},
+    {id: "counter", x: 245, y: 395, width: 410, height: 155}
+  ];
+
+  wardrobeZones.forEach(zone => {
+    sceneLayer.appendChild(svgEl("rect", {
+      x: zone.x,
+      y: zone.y,
+      width: zone.width,
+      height: zone.height,
+      fill: "transparent",
+      "data-wardrobe-zone": zone.id,
+      cursor: "pointer"
+    }));
+  });
+}
+
+// ========================================
+// БИБЛИОТЕКА — ИНТЕРЬЕР
+// ========================================
+
+function drawLibraryRoom() {
+  sceneLayer.innerHTML = "";
+
+  // ─── СТЕНЫ ───
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 0,
+    y: 0,
+    width: 900,
+    height: 600,
+    fill: "#e8dfcc"
+  }));
+
+  // Задняя стена
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 0,
+    y: 0,
+    width: 900,
+    height: 420,
+    fill: "#d9c7aa"
+  }));
+
+  // Пол
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 0,
+    y: 420,
+    width: 900,
+    height: 180,
+    fill: "#b58c68"
+  }));
+
+  // ─── ПАНЕЛИ НА СТЕНЕ ───
+  for (let x = 0; x < 900; x += 100) {
+    sceneLayer.appendChild(svgEl("line", {
+      x1: x,
+      y1: 0,
+      x2: x,
+      y2: 420,
+      stroke: "#c4ad8e",
+      "stroke-width": 2
+    }));
+  }
+
+  // ─── КОВЁР ───
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 230,
+    y: 430,
+    width: 440,
+    height: 145,
+    rx: 12,
+    fill: "#7d5147",
+    stroke: "#e0c9a1",
+    "stroke-width": 5
+  }));
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 245,
+    y: 445,
+    width: 410,
+    height: 115,
+    rx: 8,
+    fill: "none",
+    stroke: "#d9bd8e",
+    "stroke-width": 2
+  }));
+
+  // ─── ОКНО ───
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 350,
+    y: 35,
+    width: 200,
+    height: 145,
+    fill: "#a9c7d2",
+    stroke: "#f1e5cf",
+    "stroke-width": 12
+  }));
+
+  // Переплёт окна
+  sceneLayer.appendChild(svgEl("line", {
+    x1: 450,
+    y1: 40,
+    x2: 450,
+    y2: 175,
+    stroke: "#f1e5cf",
+    "stroke-width": 8
+  }));
+
+  sceneLayer.appendChild(svgEl("line", {
+    x1: 355,
+    y1: 108,
+    x2: 545,
+    y2: 108,
+    stroke: "#f1e5cf",
+    "stroke-width": 8
+  }));
+
+  // ─── ЗАГОЛОВОК ───
+  addText(sceneLayer, 450, 215, "БИБЛИОТЕКА", {
+    fill: "#60442f",
+    "font-family": "Georgia, serif",
+    "font-size": 32,
+    "font-weight": "bold",
+    "text-anchor": "middle"
+  });
+
+  addText(sceneLayer, 450, 245, "Знание начинается с любопытства", {
+    fill: "#765b45",
+    "font-family": "Georgia, serif",
+    "font-size": 16,
+    "font-style": "italic",
+    "text-anchor": "middle"
+  });
+
+  // ========================================
+  // КНИЖНЫЕ ШКАФЫ
+  // ========================================
+
+  function drawBookshelf(x, y, width, height, seed) {
+    const shelf = svgEl("g");
+
+    // Корпус
+    shelf.appendChild(svgEl("rect", {
+      x,
+      y,
+      width,
+      height,
+      rx: 5,
+      fill: "#68452e",
+      stroke: "#4b3020",
+      "stroke-width": 4
+    }));
+
+    // Внутреннее пространство
+    shelf.appendChild(svgEl("rect", {
+      x: x + 10,
+      y: y + 10,
+      width: width - 20,
+      height: height - 20,
+      fill: "#d2b28a"
+    }));
+
+    const rows = 4;
+    const rowHeight = (height - 20) / rows;
+
+    const bookColors = [
+      "#9b5147",
+      "#526e60",
+      "#455b79",
+      "#c49a5a",
+      "#735b83",
+      "#a66d42",
+      "#d0b98c",
+      "#496b67",
+      "#8b6752"
+    ];
+
+    for (let row = 0; row < rows; row++) {
+      const shelfY = y + 10 + row * rowHeight;
+
+      let bookX = x + 13;
+
+      while (bookX < x + width - 15) {
+        const bookWidth = 12 + ((bookX + row * 13 + seed) % 12);
+        const bookHeight = rowHeight - 12 -
+          ((bookX + seed + row) % 10);
+
+        const colorIndex = Math.abs(
+          Math.floor(bookX + seed + row * 7)
+        ) % bookColors.length;
+
+        shelf.appendChild(svgEl("rect", {
+          x: bookX,
+          y: shelfY + rowHeight - bookHeight - 5,
+          width: bookWidth,
+          height: bookHeight,
+          rx: 2,
+          fill: bookColors[colorIndex],
+          stroke: "#553b2b",
+          "stroke-width": 1
+        }));
+
+        // Золотая полоска на корешке
+        shelf.appendChild(svgEl("line", {
+          x1: bookX + 3,
+          y1: shelfY + rowHeight - 10,
+          x2: bookX + bookWidth - 3,
+          y2: shelfY + rowHeight - 10,
+          stroke: "#dfc18a",
+          "stroke-width": 1.5
+        }));
+
+        bookX += bookWidth + 2;
+      }
+
+      // Полка
+      shelf.appendChild(svgEl("rect", {
+        x: x + 5,
+        y: shelfY + rowHeight - 5,
+        width: width - 10,
+        height: 8,
+        fill: "#8d6240",
+        stroke: "#553b2b",
+        "stroke-width": 1
+      }));
+    }
+
+    sceneLayer.appendChild(shelf);
+  }
+
+  // Левый книжный шкаф
+  drawBookshelf(35, 55, 190, 330, 3);
+
+  // Правый книжный шкаф
+  drawBookshelf(675, 55, 190, 330, 8);
+
+  // ─── ЛЕСТНИЦА У ШКАФА ───
+  sceneLayer.appendChild(svgEl("g", {
+    transform: "translate(205 300)"
+  }));
+
+  // ========================================
+  // ЦЕНТРАЛЬНЫЙ СТОЛ
+  // ========================================
+
+  // Столешница
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 300,
+    y: 330,
+    width: 300,
+    height: 95,
+    rx: 12,
+    fill: "#956741",
+    stroke: "#634329",
+    "stroke-width": 4
+  }));
+
+  // Ножки
+  [
+    [320, 410],
+    [565, 410]
+  ].forEach(([x, y]) => {
+    sceneLayer.appendChild(svgEl("rect", {
+      x,
+      y,
+      width: 20,
+      height: 75,
+      fill: "#65452e"
+    }));
+  });
+
+  // ─── ОТКРЫТАЯ КНИГА ───
+  sceneLayer.appendChild(svgEl("path", {
+    d: "M365 345 Q410 325 450 345 Q490 325 535 345 L535 395 Q490 375 450 395 Q410 375 365 395 Z",
+    fill: "#f2e6c9",
+    stroke: "#7c6348",
+    "stroke-width": 2
+  }));
+
+  sceneLayer.appendChild(svgEl("line", {
+    x1: 450,
+    y1: 345,
+    x2: 450,
+    y2: 395,
+    stroke: "#b39a77",
+    "stroke-width": 2
+  }));
+
+  // Строки в книге
+  for (let i = 0; i < 4; i++) {
+    sceneLayer.appendChild(svgEl("line", {
+      x1: 380,
+      y1: 355 + i * 9,
+      x2: 430,
+      y2: 355 + i * 9,
+      stroke: "#b7a489",
+      "stroke-width": 1
+    }));
+
+    sceneLayer.appendChild(svgEl("line", {
+      x1: 470,
+      y1: 355 + i * 9,
+      x2: 520,
+      y2: 355 + i * 9,
+      stroke: "#b7a489",
+      "stroke-width": 1
+    }));
+  }
+
+  // ========================================
+  // НАСТОЛЬНАЯ ЛАМПА
+  // ========================================
+
+  // Основание
+  sceneLayer.appendChild(svgEl("ellipse", {
+    cx: 570,
+    cy: 365,
+    rx: 22,
+    ry: 8,
+    fill: "#6b5941"
+  }));
+
+  // Стойка
+  sceneLayer.appendChild(svgEl("line", {
+    x1: 570,
+    y1: 360,
+    x2: 570,
+    y2: 325,
+    stroke: "#6b5941",
+    "stroke-width": 7
+  }));
+
+  // Абажур
+  sceneLayer.appendChild(svgEl("path", {
+    d: "M545 325 L558 295 L582 295 L595 325 Z",
+    fill: "#d4b16f",
+    stroke: "#81653c",
+    "stroke-width": 2
+  }));
+
+  // Свет
+  sceneLayer.appendChild(svgEl("path", {
+    d: "M550 326 L590 326 L610 350 L530 350 Z",
+    fill: "#f5df9c",
+    opacity: 0.22
+  }));
+
+  // ========================================
+  // СТАРЫЙ МАНУСКРИПТ
+  // ========================================
+
+  sceneLayer.appendChild(svgEl("rect", {
+    x: 100,
+    y: 405,
+    width: 110,
+    height: 75,
+    rx: 4,
+    fill: "#dfc99e",
+    stroke: "#8a6b42",
+    "stroke-width": 3,
+    transform: "rotate(-8 155 442)"
+  }));
+
+  // Текст рукописи
+  addText(sceneLayer, 155, 435, "Manuscript", {
+    fill: "#735337",
+    "font-family": "Georgia, serif",
+    "font-size": 13,
+    "font-style": "italic",
+    "text-anchor": "middle"
+  });
+
+  // ========================================
+  // ЛУПА
+  // ========================================
+
+  // Стекло
+  sceneLayer.appendChild(svgEl("circle", {
+    cx: 730,
+    cy: 445,
+    r: 28,
+    fill: "#c5d8d9",
+    opacity: 0.6,
+    stroke: "#655846",
+    "stroke-width": 5
+  }));
+
+  // Ручка
+  sceneLayer.appendChild(svgEl("line", {
+    x1: 750,
+    y1: 465,
+    x2: 778,
+    y2: 493,
+    stroke: "#70523a",
+    "stroke-width": 12,
+    "stroke-linecap": "round"
+  }));
+
+  // ========================================
+  // ТАБЛИЧКИ
+  // ========================================
+
+  addText(sceneLayer, 130, 395, "СТАРАЯ РУКОПИСЬ", {
+    fill: "#60442f",
+    "font-family": "Georgia, serif",
+    "font-size": 13,
+    "font-weight": "bold",
+    "text-anchor": "middle"
+  });
+
+  addText(sceneLayer, 450, 510, "ЧИТАЛЬНЫЙ ЗАЛ", {
+    fill: "#f0dfbd",
+    "font-family": "Georgia, serif",
+    "font-size": 20,
+    "font-weight": "bold",
+    "text-anchor": "middle"
+  });
+
+  // ========================================
+  // ИНТЕРАКТИВНЫЕ ЗОНЫ
+  // ========================================
+
+  const libraryZones = [
+    {
+      id: "books",
+      x: 35,
+      y: 55,
+      width: 190,
+      height: 330
+    },
+    {
+      id: "manuscript",
+      x: 90,
+      y: 400,
+      width: 130,
+      height: 90
+    },
+    {
+      id: "magnifier",
+      x: 700,
+      y: 415,
+      width: 100,
+      height: 90
+    },
+    {
+      id: "librarian",
+      x: 300,
+      y: 320,
+      width: 300,
+      height: 170
+    }
+  ];
+
+  libraryZones.forEach(zone => {
+    sceneLayer.appendChild(svgEl("rect", {
+      x: zone.x,
+      y: zone.y,
+      width: zone.width,
+      height: zone.height,
+      fill: "transparent",
+      "data-library-zone": zone.id,
+      cursor: "pointer"
+    }));
+  });
+}
+
+
   // ========================================
   // 5. SVG-ПЕРСОНАЖ
   // ========================================
@@ -2467,37 +4630,49 @@ function drawClassroom() {
   }
 
   function nearObject() {
-    const p = state.player;
+  const p = state.player;
 
-if (state.scene === "hall") {
-  for (const door of doors) {
-    const x = door.x + door.width / 2;
-    const y = door.y + door.height / 2;
+  if (state.scene === "hall") {
 
-    if (Math.hypot(p.x - x, p.y - y) < 85) {
-      return { type: "facultyDoor", id: door.id };
+    // Двери факультетов
+    for (const door of doors) {
+      const x = door.x + door.width / 2;
+      const y = door.y + door.height / 2;
+
+      if (Math.hypot(p.x - x, p.y - y) < 85) {
+        return { type: "facultyDoor", id: door.id };
+      }
+    }
+
+    // Гардероб — центр холла
+    if (Math.hypot(p.x - 450, p.y - 380) < 100) {
+      return { type: "wardrobe" };
+    }
+
+    // Библиотека — справа
+    if (Math.hypot(p.x - 765, p.y - 380) < 100) {
+      return { type: "library" };
     }
   }
+
+  if (state.scene === "classroom") {
+    if (
+      !state.answered &&
+      Math.hypot(p.x - 450, p.y - 400) < 110
+    ) {
+      return { type: "desk" };
+    }
+
+    if (
+      state.answered &&
+      Math.hypot(p.x - 760, p.y - 325) < 85
+    ) {
+      return { type: "nextDoor" };
+    }
+  }
+
+  return null;
 }
-
-    if (state.scene === "classroom") {
-      if (
-        !state.answered &&
-        Math.hypot(p.x - 450, p.y - 400) < 110
-      ) {
-        return { type: "desk" };
-      }
-
-      if (
-        state.answered &&
-        Math.hypot(p.x - 760, p.y - 325) < 85
-      ) {
-        return { type: "nextDoor" };
-      }
-    }
-
-    return null;
-  }
 
 // ========================================
 // АНИМАЦИЯ ПЕРЕХОДОВ
@@ -2570,7 +4745,7 @@ await wait(350);
   }
 }
 
- // ========================================
+// ========================================
 // 7. ВЗАИМОДЕЙСТВИЕ
 // ========================================
 
@@ -2615,6 +4790,71 @@ function enterFaculty(id) {
       state.challenge = 0;
       state.answered = false;
       state.scene = "classroom";
+
+      state.player.x = 450;
+      state.player.y = 510;
+
+      updateInterface();
+    }
+  });
+}
+
+// ========================================
+// ВХОД В СТОЛОВУЮ
+// ========================================
+
+function enterDiningRoom() {
+  transitionScene({
+    action: () => {
+      state.scene = "dining";
+
+      state.faculty = null;
+      state.challenge = 0;
+      state.answered = false;
+      state.questionOpen = false;
+
+      state.player.x = 450;
+      state.player.y = 510;
+
+      updateInterface();
+    }
+  });
+}
+
+// ========================================
+// ВХОД В ГАРДЕРОБ
+// ========================================
+
+function enterWardrobeRoom() {
+  transitionScene({
+    action: () => {
+      state.scene = "wardrobe";
+      state.faculty = null;
+      state.challenge = 0;
+      state.answered = false;
+      state.questionOpen = false;
+
+      state.player.x = 450;
+      state.player.y = 510;
+
+      updateInterface();
+    }
+  });
+}
+
+// ========================================
+// ВХОД В БИБЛИОТЕКУ
+// ========================================
+
+function enterLibraryRoom() {
+  transitionScene({
+    action: () => {
+      state.scene = "library";
+
+      state.faculty = null;
+      state.challenge = 0;
+      state.answered = false;
+      state.questionOpen = false;
 
       state.player.x = 450;
       state.player.y = 510;
@@ -2690,6 +4930,278 @@ let firstCell = null;
 let builtWords = [];
 let selectedSentenceWords = [];
 
+// ========================================
+// ЗАДАНИЯ СТОЛОВОЙ
+// ========================================
+
+const diningTasks = {
+
+  // ─── МЕНЮ ───
+  menu: {
+  type: "choice",
+  title: "Меню",
+  question:
+    "Ты в столовой. Прочитай слова в меню и выбери, что означает чешское слово „pečivo“.\n\n",
+  options: [
+    "Суп",
+    "Основное блюдо",
+    "Салат",
+    "Выпечка"
+  ],
+  correct: 3,
+  explanation:
+    "Pečivo — это выпечка: хлеб, булочки и другие изделия из теста."
+},
+
+  // ─── ВИТРИНА С ЕДОЙ ───
+food: {
+  type: "choice",
+  title: "Литературный обед",
+  question:
+    "Представь, что ты готовишь обед для героев русской литературы.\n\nКакое блюдо больше всего ассоциируется с произведением Н. В. Гоголя «Мёртвые души» и знаменитым обедом Собакевича?",
+  options: [
+    "Овсяная каша",
+    "Щи и пирог",
+    "Гречневая каша",
+    "Картофельный суп"
+  ],
+  correct: 1,
+  explanation:
+    "У Собакевича обед был сытным и основательным. В произведении подробно описываются блюда, которыми он угощал Чичикова.",
+
+  // ─── ИНТЕРЕСНЫЙ ФАКТ ───
+  interestingFact:
+    "Если ты член Профсоюза, с понедельника по пятницу можешь заглянуть в столовую своего корпуса и бесплатно получить профзавтрак.\n\nА по четвергам — ещё и блины 🥞\n\nКак это работает:\n• профзавтрак проходит с 10:00 до 12:00;\n• заходишь в чат-бот в ВК, Telegram или МАХ;\n• вводишь свои данные и выбираешь столовую;\n• показываешь уведомление сотруднику столовой — и забираешь завтрак.",
+
+  factTitle: "💡 Профзавтрак в ИФИЯМ"
+},
+
+  // ─── ПОЛКИ С ПОСУДОЙ ───
+dishes: {
+  type: "match",
+  title: "Посудная полка",
+  question:
+    "Соедини предмет посуды с его названием на польском.",
+
+  pairs: [
+    {
+      term: "Тарелка",
+      definition: "talerz"
+    },
+    {
+      term: "Вилка",
+      definition: "widelec"
+    },
+    {
+      term: "Стакан",
+      definition: "szklanka"
+    },
+    {
+      term: "Ложка",
+      definition: "łyżka"
+    }
+  ],
+
+  explanation:
+    "А кастрюля по-польски будет garnek",
+
+  // ─── ИНТЕРЕСНЫЙ ФАКТ ───
+  interestingFact:
+    "🍽️ Полезные обеды на выбор: от картошки с котлетой до риса с овощами.\n\n" +
+    "💸 Сколько стоит?\n\n" +
+    "По профсоюзному билету полноценный обед обойдётся тебе в 130 рублей.\n\n" +
+    "Набор с напитком на выбор (морс, вода или чай) — 160 ₽, а набор с капучино — 220 ₽.\n\n" +
+    "📍 Где купить?\n\n" +
+    "Купить Профланч можно только в ИФИЯМ (Ленина, 8). Вкусные обеды будут ждать тебя на витринах кафе CampusCoffee (1 этаж).",
+
+  factTitle: "💡 Профланч в ИФИЯМ"
+},
+
+  // ─── ПОДНОСЫ ───
+  trays: {
+    type: "choice",
+    title: "Собираем поднос",
+    question:
+      "Ты пришёл в столовую и взял поднос. Какое слово обозначает плоскую посуду, на которой удобно переносить несколько блюд и стакан?",
+    options: [
+      "Кастрюля",
+      "Поднос",
+      "Сковорода",
+      "Чайник"
+    ],
+    correct: 1,
+    explanation:
+      "Поднос — плоская ёмкость, на которой переносят посуду и еду."
+  }
+};
+
+// ========================================
+// ЗАДАНИЯ ГАРДЕРОБА
+// ========================================
+
+const wardrobeTasks = {
+
+  // ─── ОДЕЖДА ───
+  clothes: {
+    type: "choice",
+    title: "Редакция зимних новостей",
+    question:
+      "Представь, что редакция университетской газеты готовит новость о благотворительной акции: студенты собирают тёплую одежду для нуждающихся.\n\n" +
+      "Какой заголовок наиболее соответствует принципам информационной журналистики?",
+    options: [
+      "Сибирский холод не страшен: студенты спасают мир!",
+      "Невероятная история шарфа, который изменил всё",
+      "Студенты ИФИЯМ организовали сбор тёплой одежды для нуждающихся",
+      "Срочно! Каждый должен отдать свою зимнюю одежду!"
+    ],
+    correct: 2,
+    explanation:
+      "Информационный заголовок должен точно, ясно и нейтрально передавать суть события. Третий вариант сообщает, кто организовал акцию и в чём она заключается, не прибегая к эмоциональным преувеличениям."
+  },
+
+  // ─── ЗЕРКАЛО ───
+  mirror: {
+    type: "choice",
+    title: "Look in the mirror",
+    question:
+      "Посмотри в зеркало и представь, что описываешь свой сегодняшний образ на английском языке.\n\n" +
+      "Выбери грамматически правильное предложение.",
+    options: [
+      "I wear a coat yesterday.",
+      "I am wearing a coat and a scarf today.",
+      "I wearing coat and scarf now.",
+      "I am wear a coat today."
+    ],
+    correct: 1,
+    explanation:
+      "I am wearing a coat and a scarf today. — Сегодня на мне пальто и шарф. Present Continuous используется для описания одежды, которую человек носит в данный момент. Схема: am/is/are + verb-ing."
+  },
+
+  // ─── ШАПКИ И ШАРФЫ ───
+hats: {
+  type: "match",
+  title: "Зимняя одежда",
+  question:
+    "Соедини английские слова с их переводом.",
+  pairs: [
+    {
+      term: "hat",
+      definition: "шапка"
+    },
+    {
+      term: "scarf",
+      definition: "шарф"
+    },
+    {
+      term: "gloves",
+      definition: "перчатки"
+    },
+    {
+      term: "boots",
+      definition: "ботинки"
+    }
+  ],
+  explanation:
+    "Hat — шапка, scarf — шарф, gloves — перчатки, boots — ботинки."
+},
+
+  // ─── СТОЙКА ГАРДЕРОБА ──
+counter: {
+    type: "choice",
+    title: "Лингвистическая экспертиза",
+    question:
+      "Гардеробщик принимает пальто. Лингвист замечает, что слово «пальто» ведёт себя необычно при изменении падежа.\n\n" +
+      "Какое свойство русского языка демонстрирует это слово?",
+    options: [
+      "Слово «пальто» не изменяется по падежам и относится к несклоняемым существительным.",
+      "Слово «пальто» изменяется только по числам, но не по родам.",
+      "Слово «пальто» является глаголом, обозначающим действие.",
+      "Слово «пальто» имеет два корня и является сложным словом."
+    ],
+    correct: 0,
+    explanation:
+      "Пальто — несклоняемое существительное. Его форма не меняется: новое пальто, нет пальто, доволен пальто, говорю о пальто. Несмотря на отсутствие формальных падежных окончаний, падеж определяется синтаксической связью с другими словами."
+  }
+};
+
+// ========================================
+// ЗАДАНИЯ БИБЛИОТЕКИ
+// ========================================
+
+const libraryTasks = {
+
+  // ─── КНИЖНАЯ ПОЛКА ───
+  books: {
+    type: "choice",
+    title: "Литературная полка",
+    question:
+      "На полке стоят произведения русской литературы. Какое из перечисленных произведений написал Ф. М. Достоевский?",
+    options: [
+      "«Мёртвые души»",
+      "«Преступление и наказание»",
+      "«Отцы и дети»",
+      "«Война и мир»"
+    ],
+    correct: 1,
+    explanation:
+      "«Преступление и наказание» — роман Ф. М. Достоевского. «Мёртвые души» написал Н. В. Гоголь, «Отцы и дети» — И. С. Тургенев, «Войну и мир» — Л. Н. Толстой."
+  },
+
+  // ─── СТАРЫЙ МАНУСКРИПТ ───
+  manuscript: {
+    type: "choice",
+    title: "Тайна старой рукописи",
+    question:
+      "Ты нашла старую рукопись. В тексте встречается слово «очи», которое сегодня почти не используется в повседневной речи.\n\n" +
+      "К какой группе лексики относится это слово?",
+    options: [
+      "К вульгаризмам",
+      "К архаизмам",
+      "К неологизмам",
+      "К историзмам"
+    ],
+    correct: 1,
+    explanation:
+      "«Очи» — архаизм. Это устаревшее слово, которое было вытеснено из повседневного употребления современным словом «глаза»."
+  },
+
+  // ─── ЛУПА ───
+  magnifier: {
+    type: "choice",
+    title: "Лингвистическое расследование",
+    question:
+      "Рассмотри слова: «лес», «лесной», «лесник», «перелесок».\n\n" +
+      "Что объединяет эти слова?",
+    options: [
+      "Они имеют одинаковое окончание",
+      "Они относятся к одной части речи",
+      "Они имеют общий корень",
+      "Они являются синонимами"
+    ],
+    correct: 2,
+    explanation:
+      "Все эти слова имеют общий корень -лес-. Они образуют группу однокоренных слов, хотя относятся к разным частям речи и имеют разные значения."
+  },
+
+  // ─── СТОЛ БИБЛИОТЕКАРЯ ───
+  librarian: {
+    type: "choice",
+    title: "At the library",
+    question:
+      "Ты пришла в библиотеку и хочешь попросить книгу на английском языке.\n\n" +
+      "Как правильно сказать: «Можно мне эту книгу, пожалуйста?»",
+    options: [
+      "Can I have this book, please?",
+      "I book have please.",
+      "Can you this book yesterday?",
+      "I am read this book."
+    ],
+    correct: 0,
+    explanation:
+      "Can I have this book, please? — «Можно мне эту книгу, пожалуйста?» Это вежливая просьба."
+  }
+};
+
 function openQuestion() {
   const faculty = faculties[state.faculty];
   taskData = faculty.tasks[state.challenge];
@@ -2701,6 +5213,126 @@ function openQuestion() {
     `Испытание ${state.challenge + 1}: ${taskData.title}`;
 
   ui.questionText.textContent = taskData.question;
+  ui.feedback.textContent = "";
+  ui.answers.innerHTML = "";
+
+  foundWords = [];
+  firstCell = null;
+  builtWords = [];
+  selectedSentenceWords = [];
+
+  renderTask();
+
+  ui.questionWindow.hidden = false;
+}
+
+// ========================================
+// ОТКРЫТИЕ ЗАДАНИЯ СТОЛОВОЙ
+// ========================================
+
+function openDiningTask(objectType) {
+  if (
+    state.questionOpen ||
+    state.transitioning ||
+    state.answered
+  ) {
+    return;
+  }
+
+  taskData = diningTasks[objectType];
+
+  if (!taskData) return;
+
+  state.questionOpen = true;
+
+  ui.questionFaculty.textContent = "СТОЛОВАЯ";
+
+  ui.questionTitle.textContent =
+    taskData.title;
+
+  ui.questionText.textContent =
+    taskData.question;
+
+  ui.feedback.textContent = "";
+  ui.answers.innerHTML = "";
+
+  foundWords = [];
+  firstCell = null;
+  builtWords = [];
+  selectedSentenceWords = [];
+
+  renderTask();
+
+  ui.questionWindow.hidden = false;
+}
+
+// ========================================
+// ОТКРЫТИЕ ЗАДАНИЯ ГАРДЕРОБА
+// ========================================
+
+function openWardrobeTask(objectType) {
+  if (
+    state.questionOpen ||
+    state.transitioning ||
+    state.answered
+  ) {
+    return;
+  }
+
+  taskData = wardrobeTasks[objectType];
+
+  if (!taskData) return;
+
+  state.questionOpen = true;
+
+  ui.questionFaculty.textContent = "ГАРДЕРОБ";
+
+  ui.questionTitle.textContent =
+    taskData.title;
+
+  ui.questionText.textContent =
+    taskData.question;
+
+  ui.feedback.textContent = "";
+  ui.answers.innerHTML = "";
+
+  foundWords = [];
+  firstCell = null;
+  builtWords = [];
+  selectedSentenceWords = [];
+
+  renderTask();
+
+  ui.questionWindow.hidden = false;
+}
+
+// ========================================
+// ОТКРЫТИЕ ЗАДАНИЯ БИБЛИОТЕКИ
+// ========================================
+
+function openLibraryTask(objectType) {
+  if (
+    state.questionOpen ||
+    state.transitioning ||
+    state.answered
+  ) {
+    return;
+  }
+
+  taskData = libraryTasks[objectType];
+
+  if (!taskData) return;
+
+  state.questionOpen = true;
+
+  ui.questionFaculty.textContent = "БИБЛИОТЕКА";
+
+  ui.questionTitle.textContent =
+    taskData.title;
+
+  ui.questionText.textContent =
+    taskData.question;
+
   ui.feedback.textContent = "";
   ui.answers.innerHTML = "";
 
@@ -2742,6 +5374,27 @@ function renderTask() {
       renderMatch();
       break;
   }
+}
+
+function closeQuestion() {
+  ui.questionWindow.hidden = true;
+  state.questionOpen = false;
+
+  // В дополнительных локациях можно повторно открывать задания
+  if (
+    state.scene === "dining" ||
+    state.scene === "wardrobe" ||
+    state.scene === "library"
+  ) {
+    state.answered = false;
+  }
+
+  // В аудитории не сбрасываем answered,
+  // иначе дверь снова станет закрытой
+
+  ui.feedback.textContent = "";
+
+  updateInterface();
 }
 
 // ----------------------------------------
@@ -3363,21 +6016,105 @@ function completeTask(message) {
   updateInterface();
 
   const nextButton = document.createElement("button");
-
   nextButton.className = "answer-button correct";
-  nextButton.textContent = "Продолжить →";
+
+  // ─── АУДИТОРИЯ ───
+  if (state.scene === "classroom") {
+    nextButton.textContent = "Вернуться в аудиторию →";
+
+    nextButton.addEventListener("click", () => {
+      ui.questionWindow.hidden = true;
+      state.questionOpen = false;
+
+      // Сохраняем выполненное задание
+      state.answered = true;
+
+      // Перерисовываем аудиторию:
+      // дверь должна стать открытой
+      drawCurrentRoom();
+      updateInterface();
+    });
+
+    ui.answers.appendChild(nextButton);
+    return;
+  }
+
+  // ─── Дополнительные локации ───
+if (
+  state.scene === "dining" ||
+  state.scene === "wardrobe" ||
+  state.scene === "library"
+) {
+  nextButton.textContent = "Продолжить исследование →";
 
   nextButton.addEventListener("click", () => {
     ui.questionWindow.hidden = true;
     state.questionOpen = false;
+    state.answered = false;
+    ui.feedback.textContent = "";
   });
 
   ui.answers.appendChild(nextButton);
+
+  // ─── Интересный факт текущего задания ───
+
+  if (taskData.interestingFact) {
+    const factButton = document.createElement("button");
+
+    factButton.textContent =
+      taskData.factTitle || "💡 Интересный факт";
+
+    Object.assign(factButton.style, {
+      background: "transparent",
+      border: "none",
+      color: "#527b91",
+      textDecoration: "underline",
+      fontSize: "15px",
+      cursor: "pointer",
+      padding: "10px",
+      display: "block",
+      margin: "5px auto"
+    });
+
+    factButton.addEventListener("click", () => {
+      showDiningFact(
+        taskData.interestingFact,
+        taskData.factTitle || "💡 Интересный факт"
+      );
+    });
+
+    ui.answers.appendChild(factButton);
+  }
+
+  return;
 }
 
-function closeQuestion() {
-  ui.questionWindow.hidden = true;
-  state.questionOpen = false;
+  // ─── ФАКУЛЬТЕТСКИЕ КОМНАТЫ ───
+
+  const faculty = faculties[state.faculty];
+
+  const isLastTask =
+    state.challenge >= faculty.tasks.length - 1;
+
+  nextButton.textContent =
+    isLastTask ? "Завершить →" : "Продолжить →";
+
+  nextButton.addEventListener("click", () => {
+    ui.questionWindow.hidden = true;
+    state.questionOpen = false;
+
+    if (isLastTask) {
+      finishFaculty();
+    } else {
+      state.challenge++;
+      state.answered = false;
+
+      drawCurrentRoom();
+      updateInterface();
+    }
+  });
+
+  ui.answers.appendChild(nextButton);
 }
 
   // ========================================
@@ -3415,8 +6152,16 @@ function finishGame() {
   // 10. ИНТЕРФЕЙС
   // ========================================
 
+// ========================================
+// 10. ИНТЕРФЕЙС
+// ========================================
+
 function updateInterface() {
-  document.body.classList.toggle("in-hall", state.scene === "hall");
+  document.body.classList.toggle(
+    "in-hall",
+    state.scene === "hall"
+  );
+
   if (state.scene === "hall") {
     ui.location.style.display = "";
     ui.location.textContent = "Главный холл";
@@ -3424,17 +6169,41 @@ function updateInterface() {
     ui.route.textContent = "Пока не выбран";
     ui.progress.textContent = "0 / 3";
 
-  } else {
-    const faculty = faculties[state.faculty];
-
-    // Скрываем название аудитории в шапке сайта
-    ui.location.style.display = "none";
-
-    ui.route.textContent = faculty.short;
-
-    ui.progress.textContent =
-      `${state.challenge + (state.answered ? 1 : 0)} / 3`;
+    return;
   }
+
+  // ─── НОВЫЕ КОМНАТЫ ───
+
+  if (state.scene === "dining") {
+    ui.location.style.display = "none";
+    ui.route.textContent = "Столовая";
+    ui.progress.textContent = "0 / 1";
+    return;
+  }
+
+  if (state.scene === "wardrobe") {
+    ui.location.style.display = "none";
+    ui.route.textContent = "Гардероб";
+    ui.progress.textContent = "0 / 1";
+    return;
+  }
+
+  if (state.scene === "library") {
+    ui.location.style.display = "none";
+    ui.route.textContent = "Библиотека";
+    ui.progress.textContent = "0 / 1";
+    return;
+  }
+
+  // ─── ФАКУЛЬТЕТСКИЕ АУДИТОРИИ ───
+
+  const faculty = faculties[state.faculty];
+
+  ui.location.style.display = "none";
+  ui.route.textContent = faculty.short;
+
+  ui.progress.textContent =
+    `${state.challenge + (state.answered ? 1 : 0)} / 3`;
 }
 
   // ========================================
@@ -3510,8 +6279,11 @@ if (
     }
 
     if (ui.backButton) {
-        ui.backButton.hidden = state.scene === "hall";
-    }
+  ui.backButton.hidden =
+    !state.started ||
+    state.scene === "hall" ||
+    !ui.finishWindow.hidden;
+}
   }
 
   // ========================================
@@ -3529,15 +6301,28 @@ if (
     ].join("|");
 
     // Статический интерьер перестраивается только при смене комнаты
-    // или состояния двери; персонаж обновляется отдельно каждый кадр.
-    if (sceneKey !== renderedSceneKey) {
-      if (state.scene === "hall") {
-        drawHall();
-      } else {
-        drawClassroom();
-      }
-      renderedSceneKey = sceneKey;
-    }
+// или состояния двери; персонаж обновляется отдельно каждый кадр.
+
+if (sceneKey !== renderedSceneKey) {
+
+  if (state.scene === "hall") {
+    drawHall();
+
+  } else if (state.scene === "classroom") {
+    drawClassroom();
+
+  } else if (state.scene === "dining") {
+    drawDiningRoom();
+
+  } else if (state.scene === "wardrobe") {
+    drawWardrobeRoom();
+
+  } else if (state.scene === "library") {
+    drawLibraryRoom();
+  }
+
+  renderedSceneKey = sceneKey;
+}
 
     drawPlayer();
   }
@@ -3560,41 +6345,61 @@ if (
 
 
 
-  // ========================================
-  // 13. УПРАВЛЕНИЕ КЛАВИАТУРОЙ
-  // ========================================
+/// ========================================
+// 13. УПРАВЛЕНИЕ КЛАВИАТУРОЙ
+// ========================================
 
-  window.addEventListener("keydown", event => {
-    const key = event.key.length === 1
-      ? event.key.toLowerCase()
-      : event.key;
+window.addEventListener("keydown", event => {
 
-    if (
-      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "]
-        .includes(key)
-    ) {
+  // Если пользователь печатает в текстовом поле,
+  // не перехватываем клавиши управления игрой
+  const isTyping =
+    event.target.tagName === "INPUT" ||
+    event.target.tagName === "TEXTAREA" ||
+    event.target.isContentEditable;
+
+  if (isTyping) {
+    if (event.key === "Enter") {
       event.preventDefault();
     }
 
-    if (key === "e" || key === " ") {
-      interact();
-      return;
-    }
+    return;
+  }
 
-    state.keys.add(key);
-  });
+  const key = event.key.length === 1
+    ? event.key.toLowerCase()
+    : event.key;
 
-  window.addEventListener("keyup", event => {
-    const key = event.key.length === 1
-      ? event.key.toLowerCase()
-      : event.key;
+  if (
+    ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "]
+      .includes(key)
+  ) {
+    event.preventDefault();
+  }
 
-    state.keys.delete(key);
-  });
+  if (key === "e" || key === " ") {
+    interact();
+    return;
+  }
 
-  window.addEventListener("blur", () => {
-    state.keys.clear();
-  });
+  state.keys.add(key);
+});
+
+window.addEventListener("keyup", event => {
+
+  const isTyping =
+    event.target.tagName === "INPUT" ||
+    event.target.tagName === "TEXTAREA" ||
+    event.target.isContentEditable;
+
+  if (isTyping) return;
+
+  const key = event.key.length === 1
+    ? event.key.toLowerCase()
+    : event.key;
+
+  state.keys.delete(key);
+});
 
 // ========================================
 // УПРАВЛЕНИЕ КЛИКАМИ: МЫШЬ И СЕНСОР
@@ -3629,26 +6434,56 @@ function handleScenePointer(event) {
   }
 
   const { x, y } = getSvgCoordinates(event);
+  
 
   // ========================================
-  // ХОЛЛ — КЛИК ПО ДВЕРИ ФАКУЛЬТЕТА
-  // ========================================
+// ХОЛЛ — КЛИКИ ПО ДВЕРЯМ И ТАБЛИЧКАМ
+// ========================================
 
-  if (state.scene === "hall") {
+if (state.scene === "hall") {
 
-    const door = doors.find(d =>
-      x >= d.x &&
-      x <= d.x + d.width &&
-      y >= d.y &&
-      y <= d.y + d.height
-    );
+  // ─── Двери факультетов ───
+  const door = doors.find(d =>
+    x >= d.x &&
+    x <= d.x + d.width &&
+    y >= d.y &&
+    y <= d.y + d.height
+  );
 
-    if (door) {
-      enterFaculty(door.id);
-    }
-
+  if (door) {
+    enterFaculty(door.id);
     return;
   }
+
+  // ─── Столовая ───
+  if (
+    x >= 10 && x <= 110 &&
+    y >= 355 && y <= 403
+  ) {
+    enterDiningRoom();
+    return;
+  }
+
+  // ─── Гардероб ───
+  if (
+    x >= 400 && x <= 500 &&
+    y >= 355 && y <= 403
+  ) {
+    enterWardrobeRoom();
+    return;
+  }
+
+  // ─── Библиотека ───
+  if (
+    x >= 795 && x <= 885 &&
+    y >= 325 && y <= 373
+  ) {
+    enterLibraryRoom();
+    return;
+  }
+
+  return;
+}
 
 
   // ========================================
@@ -3678,6 +6513,124 @@ function handleScenePointer(event) {
       return;
     }
   }
+
+  // ========================================
+// СТОЛОВАЯ — ИНТЕРАКТИВНЫЕ ОБЪЕКТЫ
+// ========================================
+
+if (state.scene === "dining") {
+
+// Меню на левой стене
+if (
+  x >= 40 && x <= 240 &&
+  y >= 55 && y <= 210
+) {
+  openDiningTask("menu");
+  return;
+}
+
+  // ─── Витрина с едой ───
+  if (
+    x >= 295 && x <= 835 &&
+    y >= 95 && y <= 225
+  ) {
+    openDiningTask("food");
+    return;
+  }
+
+  // ─── Подносы ───
+  if (
+    x >= 35 && x <= 190 &&
+    y >= 300 && y <= 363
+  ) {
+    openDiningTask("trays");
+    return;
+  }
+
+  // ─── Полки с посудой ───
+  if (
+    x >= 720 && x <= 875 &&
+    y >= 240 && y <= 428
+  ) {
+    openDiningTask("dishes");
+    return;
+  }
+}
+
+// ========================================
+// ГАРДЕРОБ — ИНТЕРАКТИВНЫЕ ЗОНЫ
+// ========================================
+
+if (state.scene === "wardrobe") {
+
+  // Зеркало — проверяем первым, так как оно находится
+  // рядом с одеждой
+  if (x >= 40 && x <= 150 && y >= 160 && y <= 340) {
+    openWardrobeTask("mirror");
+    return;
+  }
+
+  // Вешалка и одежда
+  if (x >= 150 && x <= 720 && y >= 150 && y <= 300) {
+    openWardrobeTask("clothes");
+    return;
+  }
+
+  // Шапки и шарф
+  if (x >= 150 && x <= 670 && y >= 285 && y <= 365) {
+    openWardrobeTask("hats");
+    return;
+  }
+
+  // Стойка
+  if (x >= 245 && x <= 655 && y >= 395 && y <= 550) {
+    openWardrobeTask("counter");
+    return;
+  }
+}
+
+// ========================================
+// БИБЛИОТЕКА — ИНТЕРАКТИВНЫЕ ОБЪЕКТЫ
+// ========================================
+
+if (state.scene === "library") {
+
+  // ─── Старая рукопись ───
+  if (
+    x >= 80 && x <= 230 &&
+    y >= 390 && y <= 500
+  ) {
+    openLibraryTask("manuscript");
+    return;
+  }
+
+  // ─── Лупа ───
+  if (
+    x >= 690 && x <= 820 &&
+    y >= 405 && y <= 520
+  ) {
+    openLibraryTask("magnifier");
+    return;
+  }
+
+  // ─── Книжные шкафы ───
+  if (
+    x >= 35 && x <= 225 &&
+    y >= 55 && y <= 385
+  ) {
+    openLibraryTask("books");
+    return;
+  }
+
+  // ─── Стол библиотекаря ───
+  if (
+    x >= 300 && x <= 600 &&
+    y >= 320 && y <= 490
+  ) {
+    openLibraryTask("librarian");
+    return;
+  }
+}
 }
 
 
@@ -3709,31 +6662,56 @@ function handleSceneHover(event) {
 
   let interactive = false;
 
-  // ========================================
-  // ХОЛЛ — ДВЕРИ
-  // ========================================
+  /// ========================================
+// ХОЛЛ — ДВЕРИ И ТАБЛИЧКИ
+// ========================================
 
-  if (state.scene === "hall") {
+if (state.scene === "hall") {
 
-    const door = doors.find(d =>
-      x >= d.x &&
-      x <= d.x + d.width &&
-      y >= d.y &&
-      y <= d.y + d.height
+  // ─── Двери факультетов ───
+  const door = doors.find(d =>
+    x >= d.x &&
+    x <= d.x + d.width &&
+    y >= d.y &&
+    y <= d.y + d.height
+  );
+
+  if (door) {
+    interactive = true;
+
+    const doorElement = sceneLayer.querySelector(
+      `.door[data-door-id="faculty-${door.id}"]`
     );
 
-    if (door) {
-      interactive = true;
-
-      const doorElement = sceneLayer.querySelector(
-        `.door[data-door-id="faculty-${door.id}"]`
-      );
-
-      if (doorElement) {
-        doorElement.classList.add("hovered");
-      }
+    if (doorElement) {
+      doorElement.classList.add("hovered");
     }
   }
+
+  // ─── Столовая ───
+  if (
+    x >= 10 && x <= 110 &&
+    y >= 355 && y <= 403
+  ) {
+    interactive = true;
+  }
+
+  // ─── Гардероб ───
+  if (
+    x >= 400 && x <= 500 &&
+    y >= 355 && y <= 403
+  ) {
+    interactive = true;
+  }
+
+  // ─── Библиотека ───
+  if (
+    x >= 795 && x <= 885 &&
+    y >= 325 && y <= 373
+  ) {
+    interactive = true;
+  }
+}
 
   // ========================================
   // АУДИТОРИЯ
@@ -3775,6 +6753,45 @@ function handleSceneHover(event) {
     }
   }
 
+  // ========================================
+// СТОЛОВАЯ — НАВЕДЕНИЕ НА ОБЪЕКТЫ
+// ========================================
+
+if (state.scene === "dining") {
+
+// Наведение на меню
+if (
+  x >= 40 && x <= 240 &&
+  y >= 55 && y <= 210
+) {
+  interactive = true;
+}
+
+  // Витрина
+  else if (
+    x >= 295 && x <= 835 &&
+    y >= 95 && y <= 225
+  ) {
+    interactive = true;
+  }
+
+  // Подносы
+  else if (
+    x >= 35 && x <= 190 &&
+    y >= 300 && y <= 363
+  ) {
+    interactive = true;
+  }
+
+  // Полки
+  else if (
+    x >= 720 && x <= 875 &&
+    y >= 240 && y <= 428
+  ) {
+    interactive = true;
+  }
+}
+
   svg.style.cursor = interactive
     ? "pointer"
     : "default";
@@ -3811,10 +6828,6 @@ startButton.addEventListener("click", () => {
 $("closeQuestion").addEventListener("click", closeQuestion);
 
 $("returnButton").addEventListener("click", returnToHall);
-
-if (ui.backButton) {
-  ui.backButton.addEventListener("click", returnToHall);
-}
 
 updateInterface();
 requestAnimationFrame(gameLoop);

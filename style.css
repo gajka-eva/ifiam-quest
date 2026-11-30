@@ -1365,3 +1365,16 @@ body:not(.in-hall) .topbar .location {
   touch-action: manipulation;
   cursor: pointer;
 }
+
+.question-header {
+  position: relative;
+  z-index: 5;
+}
+
+.close-button {
+  position: relative;
+  z-index: 100;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
